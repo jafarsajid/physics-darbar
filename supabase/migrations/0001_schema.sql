@@ -4,7 +4,7 @@
 -- and graded on the server; RLS is the last line of defence.
 
 create extension if not exists "pgcrypto";
-create extension if not exists "vector";
+create extension if not exists vector with schema extensions;
 
 -- ─────────────────────────────────────────────────────────────
 -- Enums

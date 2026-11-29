@@ -1,5 +1,4 @@
--- ALL-IN-ONE setup: paste this whole file once into Supabase SQL Editor and press Run.
--- (Same as running migrations 0001, 0002, 0003 in order.)
+-- ALL-IN-ONE setup for a NEW Supabase project: paste once into SQL Editor and Run.
 
 -- ===== supabase/migrations/0001_schema.sql =====
 -- Physics Darbar: core schema
@@ -8,7 +7,7 @@
 -- and graded on the server; RLS is the last line of defence.
 
 create extension if not exists "pgcrypto";
-create extension if not exists "vector";
+create extension if not exists vector with schema extensions;
 
 -- ─────────────────────────────────────────────────────────────
 -- Enums
@@ -748,3 +747,14 @@ from (values
   ('ict', 6, 'ডেটাবেজ ম্যানেজমেন্ট সিস্টেম', 'Database Management Systems')
 ) as c(code, number, name_bn, name_en)
 join subjects s on s.code = c.code;
+
+-- ===== supabase/migrations/0004_private_helpers.sql =====
+-- Keep RLS helper functions out of the public API (not callable via /rest/v1/rpc)
+create schema if not exists private;
+alter function public.is_teacher() set schema private;
+alter function public.my_batch_ids() set schema private;
+revoke all on function private.is_teacher() from public, anon;
+revoke all on function private.my_batch_ids() from public, anon;
+grant usage on schema private to authenticated;
+grant execute on function private.is_teacher() to authenticated;
+grant execute on function private.my_batch_ids() to authenticated;
