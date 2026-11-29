@@ -54,3 +54,21 @@ export function catalogForClient(cat: Awaited<ReturnType<typeof getCatalog>>, la
   };
 }
 export type ClientCatalog = ReturnType<typeof catalogForClient>;
+
+/** Data for the category → exam → subject → chapter filter (admission exams reuse HSC chapters). */
+export async function getFilterData(lang: Lang) {
+  const { getSyllabus } = await import("@/lib/syllabus");
+  const [cat, syllabus] = await Promise.all([getCatalog(), getSyllabus()]);
+  return {
+    exams: cat.exams.map((e) => ({
+      code: e.code, category: e.category, name: pick(e, "name", lang), question_standard: e.question_standard,
+      subjects: syllabus
+        .filter((s) => cat.subjects.find((x) => x.id === s.id)?.exam === e.syllabus_exam)
+        .map((s) => ({
+          id: s.id, name: pick(s, "name", lang),
+          chapters: s.chapters.map((c) => ({ id: c.id, number: c.number, name: pick(c, "name", lang) })),
+        })),
+    })),
+    syllabus,
+  };
+}

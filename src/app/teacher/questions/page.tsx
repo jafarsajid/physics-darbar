@@ -1,23 +1,30 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { getSyllabus, syllabusOptions } from "@/lib/syllabus";
 import { getT } from "@/lib/i18n/server";
 import { OPTION_LABEL, pick, type Key, type Lang } from "@/lib/i18n/dict";
 import MathText from "@/components/MathText";
-import { ApproveButton, DeleteButton, ChapterFilter } from "./ui";
+import { ApproveButton, DeleteButton } from "./ui";
+import { getFilterData } from "@/lib/programs";
+import ContextFilter, { type FilterValue } from "@/components/ContextFilter";
 
-export default async function QuestionBank({ searchParams }: { searchParams: Promise<{ chapter?: string }> }) {
-  const { chapter } = await searchParams;
+export default async function QuestionBank({ searchParams }: { searchParams: Promise<FilterValue> }) {
+  const value = await searchParams;
+  const { chapter } = value;
   const supabase = await createClient();
-  const [subjects, { lang, t }] = await Promise.all([getSyllabus(), getT()]);
+  const { lang, t } = await getT();
+  const data = await getFilterData(lang);
+  const exam = data.exams.find((e) => e.code === value.exam);
+  const subject = data.syllabus.find((s) => s.id === value.subject);
+  const chapterIds = chapter ? [chapter] : (subject?.chapters.map((c) => c.id) ?? []);
 
   let query = supabase
     .from("questions")
     .select("id, body, options, standard, novelty, difficulty, lang, source_exam, source_year, ai_generated, review_status, topics(name_bn, name_en), question_keys(correct)")
     .order("created_at", { ascending: false })
     .limit(100);
-  if (chapter) query = query.eq("chapter_id", chapter);
-  const { data: questions } = await query;
+  query = query.in("chapter_id", chapterIds.length ? chapterIds : ["00000000-0000-0000-0000-000000000000"]);
+  if (exam) query = query.eq("standard", exam.question_standard);
+  const { data: questions } = subject ? await query : { data: [] as never[] };
   const drafts = (questions ?? []).filter((q) => q.review_status === "draft").map((q) => q.id);
 
   return (
@@ -27,12 +34,11 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
         <Link href={`/teacher/questions/new${chapter ? `?chapter=${chapter}` : ""}`} className="btn">{t("q.new")}</Link>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <ChapterFilter subjects={syllabusOptions(subjects, lang)} value={chapter ?? ""} allLabel={t("q.allChapters")} />
-        {drafts.length > 0 && <ApproveButton ids={drafts} label={`${t("q.approve")} (${drafts.length})`} />}
-      </div>
+      <ContextFilter data={data} value={value} basePath="/teacher/questions" lang={lang} />
+      {drafts.length > 0 && <ApproveButton ids={drafts} label={`${t("q.approve")} (${drafts.length})`} />}
 
-      {(questions ?? []).length === 0 && <p className="card p-4 text-sm text-muted">{t("q.empty")}</p>}
+      {!subject && <p className="card p-4 text-sm text-muted">{t("filter.pick")}</p>}
+      {subject && (questions ?? []).length === 0 && <p className="card p-4 text-sm text-muted">{t("q.empty")}</p>}
 
       <div className="space-y-3">
         {(questions ?? []).map((q) => {
