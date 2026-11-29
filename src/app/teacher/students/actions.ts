@@ -11,10 +11,76 @@ import {
 
 export type Credential = { name: string; username: string; password: string };
 export type CreateState = { error?: string; created?: Credential[]; failed?: string[] } | undefined;
+export type SimpleState = { error?: string; ok?: boolean } | undefined;
+
+type Admin = ReturnType<typeof createAdminClient>;
+
+const TRACK_OF: Record<string, string> = { academic: "hsc", admission: "admission", scholarship: "csca" };
+
+async function loadProgram(admin: Admin, programId: string) {
+  const { data } = await admin.from("programs")
+    .select("id, medium, exam_code, exams(category)").eq("id", programId).single();
+  if (!data) return null;
+  const exam = Array.isArray(data.exams) ? data.exams[0] : data.exams;
+  return { id: data.id as string, medium: data.medium as "bn" | "en", category: (exam?.category as string) ?? "academic" };
+}
+
+// ───────────────────────── programs
+
+export async function createProgram(_: SimpleState, formData: FormData): Promise<SimpleState> {
+  await requireTeacher();
+  const { t } = await getT();
+  const exam_code = String(formData.get("exam_code") ?? "");
+  const session_year = Number(formData.get("session_year"));
+  const medium = String(formData.get("medium")) === "en" ? "en" : "bn";
+  if (!exam_code || !session_year) return { error: t("prog.err.program") };
+  const { error } = await createAdminClient().from("programs").insert({ exam_code, session_year, medium });
+  if (error) return { error: error.code === "23505" ? t("prog.exists") : error.message };
+  revalidatePath("/teacher/students");
+  return { ok: true };
+}
+
+export async function setProgramArchived(programId: string, archived: boolean) {
+  await requireTeacher();
+  await createAdminClient().from("programs").update({ is_archived: archived }).eq("id", programId);
+  revalidatePath("/teacher/students");
+}
+
+// ───────────────────────── batches
+
+export async function createBatch(_: SimpleState, formData: FormData): Promise<SimpleState> {
+  await requireTeacher();
+  const { t } = await getT();
+  const name = String(formData.get("name") ?? "").trim();
+  const programId = String(formData.get("program_id") ?? "");
+  const subjectIds = formData.getAll("subject_id").map(String).filter(Boolean);
+  if (!programId) return { error: t("prog.err.program") };
+  if (!name) return { error: t("st.err.batchName") };
+  if (subjectIds.length === 0) return { error: t("prog.err.subjects") };
+
+  const admin = createAdminClient();
+  const program = await loadProgram(admin, programId);
+  if (!program) return { error: t("prog.err.program") };
+
+  const { data: batch, error } = await admin.from("batches").insert({
+    name,
+    program_id: programId,
+    track: TRACK_OF[program.category] ?? "hsc",
+    medium: program.medium,
+    is_private: formData.get("is_private") === "on",
+    schedule: String(formData.get("schedule") ?? "") || null,
+  }).select("id").single();
+  if (error || !batch) return { error: error?.message ?? "error" };
+  await admin.from("batch_subjects").insert(subjectIds.map((subject_id) => ({ batch_id: batch.id, subject_id })));
+  revalidatePath("/teacher/students");
+  return { ok: true };
+}
+
+// ───────────────────────── students
 
 async function createOne(
-  admin: ReturnType<typeof createAdminClient>,
-  name: string, rawUsername: string, medium: "bn" | "en", batchId: string | null, t: (k: Key) => string,
+  admin: Admin, name: string, rawUsername: string, medium: "bn" | "en",
+  programId: string, subjectIds: string[], batchId: string | null, t: (k: Key) => string,
 ): Promise<Credential | string> {
   const username = normalizeUsername(rawUsername);
   if (!name) return `${rawUsername}: ${t("st.err.noName")}`;
@@ -27,40 +93,60 @@ async function createOne(
   if (error || !data.user) {
     return `${username}: ${error?.message?.includes("already") ? t("st.err.taken") : error?.message}`;
   }
+  const id = data.user.id;
   const { error: pErr } = await admin.from("profiles").insert({
-    id: data.user.id, role: "student", username, full_name: name, medium, must_change_password: true,
+    id, role: "student", username, full_name: name, medium, must_change_password: true,
   });
   if (pErr) {
-    await admin.auth.admin.deleteUser(data.user.id);
+    await admin.auth.admin.deleteUser(id);
     return `${username}: ${pErr.message}`;
   }
-  if (batchId) await admin.from("batch_members").insert({ batch_id: batchId, student_id: data.user.id });
+  await admin.from("enrollments").insert(subjectIds.map((subject_id) => ({ student_id: id, program_id: programId, subject_id })));
+  if (batchId) await admin.from("batch_members").insert({ batch_id: batchId, student_id: id });
   return { name, username, password };
 }
 
-/**
- * Accepts one student per line: "নাম, username". Single or bulk — same path.
- */
+/** One student per line: "name, username". The program sets the version (medium). */
 export async function createStudents(_: CreateState, formData: FormData): Promise<CreateState> {
   await requireTeacher();
   const { t } = await getT();
-  const medium = (String(formData.get("medium")) === "en" ? "en" : "bn") as "bn" | "en";
+  const programId = String(formData.get("program_id") ?? "");
+  const subjectIds = formData.getAll("subject_id").map(String).filter(Boolean);
   const batchId = String(formData.get("batch_id") ?? "") || null;
-  const lines = String(formData.get("lines") ?? "")
-    .split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = String(formData.get("lines") ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  if (!programId) return { error: t("prog.err.program") };
+  if (subjectIds.length === 0) return { error: t("prog.err.subjects") };
   if (lines.length === 0) return { error: t("st.err.none") };
   if (lines.length > 100) return { error: t("st.err.max") };
 
   const admin = createAdminClient();
+  const program = await loadProgram(admin, programId);
+  if (!program) return { error: t("prog.err.program") };
+
   const created: Credential[] = [];
   const failed: string[] = [];
   for (const line of lines) {
     const [name, username] = line.split(/[,\t]/).map((s) => s?.trim() ?? "");
-    const r = await createOne(admin, name, username ?? "", medium, batchId, t);
+    const r = await createOne(admin, name, username ?? "", program.medium, programId, subjectIds, batchId, t);
     if (typeof r === "string") failed.push(r); else created.push(r);
   }
   revalidatePath("/teacher/students");
   return { created, failed };
+}
+
+/** Add an existing student to another program (e.g. HSC student also preparing for engineering admission). */
+export async function enrollStudent(studentId: string, programId: string, subjectIds: string[]) {
+  await requireTeacher();
+  if (!programId || subjectIds.length === 0) return;
+  await createAdminClient().from("enrollments")
+    .upsert(subjectIds.map((subject_id) => ({ student_id: studentId, program_id: programId, subject_id })));
+  revalidatePath("/teacher/students");
+}
+
+export async function unenroll(studentId: string, programId: string) {
+  await requireTeacher();
+  await createAdminClient().from("enrollments").delete().eq("student_id", studentId).eq("program_id", programId);
+  revalidatePath("/teacher/students");
 }
 
 export async function resetPassword(studentId: string): Promise<Credential | { error: string }> {
@@ -79,25 +165,6 @@ export async function setActive(studentId: string, active: boolean) {
   await requireTeacher();
   await createAdminClient().from("profiles").update({ is_active: active }).eq("id", studentId);
   revalidatePath("/teacher/students");
-}
-
-export type BatchState = { error?: string; ok?: boolean } | undefined;
-
-export async function createBatch(_: BatchState, formData: FormData): Promise<BatchState> {
-  await requireTeacher();
-  const { t } = await getT();
-  const name = String(formData.get("name") ?? "").trim();
-  if (!name) return { error: t("st.err.batchName") };
-  const { error } = await createAdminClient().from("batches").insert({
-    name,
-    track: String(formData.get("track") ?? "hsc"),
-    medium: String(formData.get("medium") ?? "bn"),
-    is_private: formData.get("is_private") === "on",
-    schedule: String(formData.get("schedule") ?? "") || null,
-  });
-  if (error) return { error: error.message };
-  revalidatePath("/teacher/students");
-  return { ok: true };
 }
 
 export async function addToBatch(studentId: string, batchId: string) {
