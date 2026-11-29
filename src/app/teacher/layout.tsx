@@ -8,7 +8,7 @@ const NAV: NavItem[] = [
   { href: "/teacher/students", label: "শিক্ষার্থী ও ব্যাচ" },
   { href: "/teacher/syllabus", label: "সিলেবাস ম্যাপ" },
   { href: "/teacher/questions", label: "প্রশ্ন ব্যাংক" },
-  { href: "/teacher/quizzes", label: "কুইজ ও এক্সাম", soon: true },
+  { href: "/teacher/quizzes", label: "কুইজ ও এক্সাম" },
   { href: "/teacher/reports", label: "দুর্বলতার রিপোর্ট", soon: true },
   { href: "/teacher/calendar", label: "ক্যালেন্ডার", soon: true },
   { href: "/teacher/announcements", label: "এনাউন্সমেন্ট", soon: true },

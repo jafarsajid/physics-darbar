@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 const NAV: NavItem[] = [
   { href: "/student", label: "আমার পাতা" },
-  { href: "/student/tasks", label: "কাজ ও এক্সাম", soon: true },
+  { href: "/student/tasks", label: "কাজ ও এক্সাম" },
   { href: "/student/roadmap", label: "রোডম্যাপ", soon: true },
   { href: "/student/practice", label: "নিজে প্র্যাকটিস", soon: true },
   { href: "/student/report", label: "আমার রিপোর্ট", soon: true },
