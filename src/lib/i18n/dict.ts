@@ -275,6 +275,21 @@ const bn = {
   "filter.chooseSubject": "বিষয় বেছে নিন",
   "filter.allChapters": "সব অধ্যায়",
   "filter.pick": "উপরে থেকে ধরন, পরীক্ষা আর বিষয় বেছে নিন।",
+
+  "nav.study": "আমার স্টাডি",
+  "nav.learn": "পড়া",
+  "study.title": "আমার স্টাডি",
+  "study.sub": "প্রতিটা টপিক: বাস্তব উদাহরণ, ধারণা, সূত্র ও উৎপত্তি, প্রশ্নের টাইপ, সিমুলেশন।",
+  "study.noNote": "এই টপিকের নোট এখনো লেখা হয়নি।",
+  "study.edit": "নোট সম্পাদনা",
+  "study.editHelp": "Markdown: ## শিরোনাম, - তালিকা, **মোটা**, > টিপস, $সূত্র$, $$বড় সূত্র$$, সিমুলেশন: ::sim[projectile] বা ::sim[motion-graph]",
+  "study.saved": "সেভ হয়েছে ✓",
+  "study.hasNote": "নোট আছে",
+  "study.mySubjects": "আমার বিষয়",
+  "study.noSubjects": "তোমাকে এখনো কোনো বিষয়ে যুক্ত করা হয়নি। মেন্টরকে জানাও।",
+  "study.back": "← অধ্যায়ে ফিরুন",
+  "study.otherLang": "এই নোট এখনো শুধু অন্য ভাষায় আছে।",
+  "study.publish": "শিক্ষার্থীরা দেখতে পাবে",
 } as const;
 
 export type Key = keyof typeof bn;
@@ -541,6 +556,21 @@ const en: Record<Key, string> = {
   "filter.chooseSubject": "Choose a subject",
   "filter.allChapters": "All chapters",
   "filter.pick": "Pick a category, exam and subject above.",
+
+  "nav.study": "My study",
+  "nav.learn": "Study",
+  "study.title": "My study",
+  "study.sub": "Every topic: real-life example, concept, formulas with derivation, question types, simulations.",
+  "study.noNote": "The note for this topic hasn't been written yet.",
+  "study.edit": "Edit note",
+  "study.editHelp": "Markdown: ## heading, - list, **bold**, > tip, $formula$, $$display formula$$, simulations: ::sim[projectile] or ::sim[motion-graph]",
+  "study.saved": "Saved ✓",
+  "study.hasNote": "has note",
+  "study.mySubjects": "My subjects",
+  "study.noSubjects": "You haven't been added to any subject yet. Tell your mentor.",
+  "study.back": "← Back to chapter",
+  "study.otherLang": "This note is only available in the other language so far.",
+  "study.publish": "Visible to students",
 };
 
 export const DICT: Record<Lang, Record<Key, string>> = { bn, en };
