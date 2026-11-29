@@ -758,3 +758,156 @@ revoke all on function private.my_batch_ids() from public, anon;
 grant usage on schema private to authenticated;
 grant execute on function private.is_teacher() to authenticated;
 grant execute on function private.my_batch_ids() to authenticated;
+
+-- ===== supabase/migrations/0005_csca.sql =====
+-- CSCA (China Scholastic Competency Assessment) — Mathematics & Physics.
+-- Structure follows the official 2025 syllabus outline (48 single-answer MCQs, 60 min, 100 marks each).
+alter table subjects add column exam text not null default 'hsc';   -- hsc | csca | …
+update subjects set exam = 'hsc';
+
+insert into subjects (code, name_bn, name_en, position, discipline, discipline_bn, exam) values
+  ('csca_math', 'CSCA গণিত', 'CSCA Mathematics', 10, 'math', 'গণিত', 'csca'),
+  ('csca_phy',  'CSCA পদার্থবিজ্ঞান', 'CSCA Physics', 11, 'physics', 'পদার্থবিজ্ঞান', 'csca');
+
+insert into chapters (subject_id, number, name_bn, name_en)
+select s.id, c.number, c.name_bn, c.name_en
+from (values
+  ('csca_math', 1, 'সেট ও অসমতা', 'Sets and Inequalities'),
+  ('csca_math', 2, 'ফাংশন', 'Functions'),
+  ('csca_math', 3, 'জ্যামিতি ও বীজগণিত', 'Geometry and Algebra'),
+  ('csca_math', 4, 'সম্ভাবনা ও পরিসংখ্যান', 'Probability and Statistics'),
+  ('csca_phy', 1, 'বলবিদ্যা', 'Mechanics'),
+  ('csca_phy', 2, 'তড়িৎচুম্বকত্ব', 'Electromagnetism'),
+  ('csca_phy', 3, 'তাপগতিবিদ্যা', 'Thermodynamics'),
+  ('csca_phy', 4, 'আলোকবিজ্ঞান', 'Optics'),
+  ('csca_phy', 5, 'আধুনিক পদার্থবিজ্ঞান', 'Modern Physics')
+) as c(code, number, name_bn, name_en)
+join subjects s on s.code = c.code;
+
+insert into topics (chapter_id, position, name_bn, name_en)
+select ch.id, t.pos, t.name_bn, t.name_en
+from (values
+  ('csca_math',1,1,'সেট: সংজ্ঞা, প্রক্রিয়া ও প্রকাশ','Sets: definition, operations and representation'),
+  ('csca_math',1,2,'অসমতা: ধর্ম ও সমাধান (দ্বিঘাত অসমতাসহ)','Inequalities: properties and solving (incl. quadratic)'),
+  ('csca_math',2,1,'ফাংশনের ধারণা ও ধর্ম (ডোমেন, রেঞ্জ, একঘাতিতা, জোড়-বিজোড়)','Function concepts and properties (domain, range, monotonicity, parity)'),
+  ('csca_math',2,2,'মৌলিক ফাংশন: ঘাত, সূচক, লগারিদম, ত্রিকোণমিতিক','Elementary functions: power, exponential, logarithmic, trigonometric'),
+  ('csca_math',2,3,'ধারা: সমান্তর ও গুণোত্তর ধারার পদ ও সমষ্টি','Sequences: arithmetic and geometric terms and sums'),
+  ('csca_math',2,4,'অন্তরজ ও ক্যালকুলাসের মূল ধারণা','Derivatives and calculus basics'),
+  ('csca_math',3,1,'সমতলীয় স্থানাঙ্ক জ্যামিতি (রেখা, বৃত্ত, কনিক)','Plane analytic geometry (lines, circles, conics)'),
+  ('csca_math',3,2,'ভেক্টর ও জটিল সংখ্যা','Vectors and complex numbers'),
+  ('csca_math',3,3,'ঘন জ্যামিতি','Solid geometry'),
+  ('csca_math',4,1,'চিরায়ত সম্ভাবনা','Classical probability'),
+  ('csca_math',4,2,'উপাত্তের সংখ্যাগত বৈশিষ্ট্য (গড়, ভেদাঙ্ক)','Numerical characteristics of data (mean, variance)'),
+  ('csca_math',4,3,'পরিমিত বিন্যাসের মূল ধারণা','Normal distribution basics'),
+  ('csca_phy',1,1,'গতিবিদ্যা','Kinematics'),
+  ('csca_phy',1,2,'নিউটনের গতিসূত্র ও প্রয়োগ','Newton''s laws and applications'),
+  ('csca_phy',1,3,'ভরবেগ, বলের ঘাত ও ভরবেগের সংরক্ষণ','Momentum, impulse and conservation of momentum'),
+  ('csca_phy',1,4,'কাজ, শক্তি ও যান্ত্রিক শক্তির সংরক্ষণ','Work, energy and conservation of mechanical energy'),
+  ('csca_phy',1,5,'বৃত্তাকার গতি ও মহাকর্ষ','Circular motion and universal gravitation'),
+  ('csca_phy',1,6,'সরল ছন্দিত স্পন্দন ও যান্ত্রিক তরঙ্গ','Simple harmonic motion and mechanical waves'),
+  ('csca_phy',2,1,'স্থির তড়িৎ','Electrostatics'),
+  ('csca_phy',2,2,'একমুখী প্রবাহের বর্তনী','Direct current circuits'),
+  ('csca_phy',2,3,'চৌম্বক ক্ষেত্র','Magnetic field'),
+  ('csca_phy',2,4,'তড়িৎচুম্বকীয় আবেশ','Electromagnetic induction'),
+  ('csca_phy',3,1,'গ্যাসের গতিতত্ত্ব','Kinetic theory of gases'),
+  ('csca_phy',3,2,'আদর্শ গ্যাসের অবস্থার সমীকরণ','Ideal gas equation of state'),
+  ('csca_phy',3,3,'তাপগতিবিদ্যার প্রথম সূত্র','First law of thermodynamics'),
+  ('csca_phy',4,1,'জ্যামিতিক আলোকবিজ্ঞান','Geometrical optics'),
+  ('csca_phy',4,2,'ভৌত আলোকবিজ্ঞান','Physical optics'),
+  ('csca_phy',5,1,'ফটোতড়িৎ ক্রিয়া','Photoelectric effect'),
+  ('csca_phy',5,2,'পরমাণুর গঠন','Atomic structure'),
+  ('csca_phy',5,3,'নিউক্লিয়ার পদার্থবিজ্ঞানের মূল ধারণা','Fundamentals of nuclear physics')
+) as t(code, ch_no, pos, name_bn, name_en)
+join subjects s on s.code = t.code
+join chapters ch on ch.subject_id = s.id and ch.number = t.ch_no;
+
+-- ===== supabase/migrations/0006_starter_questions.sql =====
+-- Starter MCQs for testing the quiz flow. Written by Claude (AI), numeric answers checked by code.
+-- They are marked ai_generated + draft: they appear in the bank as "needs review" and are NOT
+-- used in quizzes until the mentor approves them. They are not past board questions.
+
+create function pg_temp.add_mcq(
+  p_subject text, p_chapter int, p_lang medium, p_standard q_standard, p_novelty q_novelty, p_diff int,
+  p_body text, p_a text, p_b text, p_c text, p_d text, p_correct text, p_expl text
+) returns void language plpgsql as $$
+declare qid uuid; cid uuid;
+begin
+  select ch.id into cid from chapters ch join subjects s on s.id = ch.subject_id
+   where s.code = p_subject and ch.number = p_chapter;
+  insert into questions (chapter_id, format, body, options, lang, standard, novelty, difficulty, ai_generated, review_status)
+  values (cid, 'mcq', p_body,
+    jsonb_build_array(jsonb_build_object('key','a','text',p_a), jsonb_build_object('key','b','text',p_b),
+                      jsonb_build_object('key','c','text',p_c), jsonb_build_object('key','d','text',p_d)),
+    p_lang, p_standard, p_novelty, p_diff, true, 'draft')
+  returning id into qid;
+  insert into question_keys (question_id, correct, explanation) values (qid, jsonb_build_array(p_correct), p_expl);
+end $$;
+
+-- ───── HSC Physics 1st paper (Bangla) ─────
+select pg_temp.add_mcq('phy1',1,'bn','board','standard',1,'বলের মাত্রা কোনটি?','$[MLT^{-2}]$','$[ML^2T^{-2}]$','$[MLT^{-1}]$','$[ML^{-1}T^{-2}]$','a','$F = ma$, তাই মাত্রা $[M][LT^{-2}] = [MLT^{-2}]$।');
+select pg_temp.add_mcq('phy1',1,'bn','board','standard',2,'একটি স্ক্রু গজের পিচ $1\,\text{mm}$ এবং বৃত্তাকার স্কেলে $100$ ভাগ থাকলে লঘিষ্ঠ গণন কত?','$0.1\,\text{mm}$','$0.01\,\text{mm}$','$0.001\,\text{mm}$','$1\,\text{mm}$','b','লঘিষ্ঠ গণন $= \dfrac{\text{পিচ}}{\text{বৃত্তাকার স্কেলের ভাগ}} = \dfrac{1}{100} = 0.01\,\text{mm}$।');
+select pg_temp.add_mcq('phy1',2,'bn','board','standard',2,'$\vec A = 2\hat i + 3\hat j$ এবং $\vec B = 4\hat i - \hat j$ হলে $\vec A \cdot \vec B$ এর মান কত?','$5$','$11$','$8$','$-3$','a','$\vec A\cdot\vec B = (2)(4) + (3)(-1) = 8 - 3 = 5$।');
+select pg_temp.add_mcq('phy1',2,'bn','admission','twisted',3,'দুটি সমান মানের ভেক্টরের লব্ধির মান যেকোনো একটি ভেক্টরের মানের সমান হলে তাদের মধ্যবর্তী কোণ কত?','$60^\circ$','$90^\circ$','$120^\circ$','$180^\circ$','c','$R^2 = P^2 + P^2 + 2P^2\cos\theta = P^2 \Rightarrow \cos\theta = -\tfrac12 \Rightarrow \theta = 120^\circ$।');
+select pg_temp.add_mcq('phy1',3,'bn','board','standard',1,'একটি বস্তুকে $20\,\text{m s}^{-1}$ বেগে খাড়া উপরের দিকে নিক্ষেপ করা হলো। সর্বোচ্চ উচ্চতা কত? ($g = 10\,\text{m s}^{-2}$)','$10\,\text{m}$','$20\,\text{m}$','$40\,\text{m}$','$2\,\text{m}$','b','সর্বোচ্চ উচ্চতায় $v = 0$: $h = \dfrac{u^2}{2g} = \dfrac{400}{20} = 20\,\text{m}$।');
+select pg_temp.add_mcq('phy1',3,'bn','board','twisted',3,'একই বেগে $30^\circ$ ও $60^\circ$ কোণে নিক্ষিপ্ত দুটি প্রাসের অনুভূমিক পাল্লার অনুপাত কত?','$1:1$','$1:\sqrt3$','$\sqrt3:1$','$1:2$','a','$R = \dfrac{u^2\sin2\theta}{g}$; $\sin60^\circ = \sin120^\circ$, তাই $\theta$ ও $(90^\circ-\theta)$ কোণে পাল্লা সমান।');
+select pg_temp.add_mcq('phy1',4,'bn','board','standard',1,'$2\,\text{kg}$ ভরের একটি বস্তুর উপর $10\,\text{N}$ বল $3\,\text{s}$ ধরে ক্রিয়া করলে ভরবেগের পরিবর্তন কত?','$15\,\text{kg m s}^{-1}$','$30\,\text{kg m s}^{-1}$','$60\,\text{kg m s}^{-1}$','$5\,\text{kg m s}^{-1}$','b','ভরবেগের পরিবর্তন = বলের ঘাত $= Ft = 10 \times 3 = 30\,\text{kg m s}^{-1}$। ভর এখানে লাগে না।');
+select pg_temp.add_mcq('phy1',4,'bn','board','standard',2,'$5\,\text{kg}$ ভরের একটি বস্তু অনুভূমিক তলে চলছে। গতীয় ঘর্ষণ সহগ $0.4$ হলে ঘর্ষণ বল কত? ($g = 9.8\,\text{m s}^{-2}$)','$19.6\,\text{N}$','$2\,\text{N}$','$12.25\,\text{N}$','$49\,\text{N}$','a','$f = \mu mg = 0.4 \times 5 \times 9.8 = 19.6\,\text{N}$।');
+select pg_temp.add_mcq('phy1',5,'bn','board','standard',2,'$2\,\text{kg}$ ভরের একটি বস্তুর বেগ $3\,\text{m s}^{-1}$ থেকে $5\,\text{m s}^{-1}$ করতে কত কাজ করতে হবে?','$4\,\text{J}$','$16\,\text{J}$','$34\,\text{J}$','$8\,\text{J}$','b','কাজ-শক্তি উপপাদ্য: $W = \tfrac12 m(v^2-u^2) = \tfrac12 \times 2 \times (25-9) = 16\,\text{J}$।');
+select pg_temp.add_mcq('phy1',5,'bn','board','standard',2,'একটি পাম্প $10\,\text{s}$ এ $100\,\text{kg}$ পানি $5\,\text{m}$ উপরে তোলে। পাম্পের ক্ষমতা কত? ($g = 9.8\,\text{m s}^{-2}$)','$490\,\text{W}$','$4900\,\text{W}$','$49\,\text{W}$','$50\,\text{W}$','a','$P = \dfrac{mgh}{t} = \dfrac{100 \times 9.8 \times 5}{10} = 490\,\text{W}$।');
+select pg_temp.add_mcq('phy1',6,'bn','board','standard',2,'পৃথিবীর ব্যাসার্ধ $R$। ভূপৃষ্ঠ থেকে $R$ উচ্চতায় অভিকর্ষজ ত্বরণ কত?','$g/2$','$g/4$','$2g$','$g$','b','$g'' = g\left(\dfrac{R}{R+h}\right)^2 = g\left(\dfrac{R}{2R}\right)^2 = \dfrac g4$।');
+select pg_temp.add_mcq('phy1',6,'bn','board','standard',1,'ভূপৃষ্ঠে মুক্তিবেগের মান প্রায় কত?','$7.9\,\text{km s}^{-1}$','$11.2\,\text{km s}^{-1}$','$9.8\,\text{km s}^{-1}$','$3.1\,\text{km s}^{-1}$','b','$v_e = \sqrt{2gR} \approx 11.2\,\text{km s}^{-1}$। $7.9\,\text{km s}^{-1}$ হলো ভূপৃষ্ঠের কাছে কক্ষীয় বেগ।');
+select pg_temp.add_mcq('phy1',7,'bn','board','standard',1,'ইয়ং-এর গুণাঙ্কের SI একক কোনটি?','$\text{N m}$','$\text{N m}^{-2}$','$\text{N}$','$\text{N m}^{-1}$','b','$Y = \dfrac{\text{পীড়ন}}{\text{বিকৃতি}}$; বিকৃতি এককহীন, তাই একক পীড়নের মতো: $\text{N m}^{-2}$ (Pa)।');
+select pg_temp.add_mcq('phy1',7,'bn','board','standard',1,'$2\,\text{m}$ দীর্ঘ একটি তারের দৈর্ঘ্য $1\,\text{mm}$ বৃদ্ধি পেলে দৈর্ঘ্য বিকৃতি কত?','$5\times10^{-4}$','$2\times10^{-3}$','$5\times10^{-3}$','$0.5$','a','বিকৃতি $= \dfrac{\Delta L}{L} = \dfrac{0.001}{2} = 5\times10^{-4}$।');
+select pg_temp.add_mcq('phy1',8,'bn','board','standard',1,'সরল দোলকের কার্যকর দৈর্ঘ্য $4$ গুণ করলে দোলনকাল কত গুণ হবে?','$2$ গুণ','$4$ গুণ','অর্ধেক','অপরিবর্তিত','a','$T = 2\pi\sqrt{l/g}$, তাই $T \propto \sqrt l$; $\sqrt4 = 2$।');
+select pg_temp.add_mcq('phy1',8,'bn','board','standard',1,'সরল ছন্দিত স্পন্দনে কোন অবস্থানে কণার বেগ সর্বোচ্চ?','সাম্যাবস্থানে','সর্বোচ্চ সরণের অবস্থানে','বিস্তারের অর্ধেক দূরত্বে','সব অবস্থানে সমান','a','$v = \omega\sqrt{A^2 - x^2}$; $x = 0$ (সাম্যাবস্থান) হলে $v$ সর্বোচ্চ $= \omega A$।');
+select pg_temp.add_mcq('phy1',9,'bn','board','standard',1,'একটি তরঙ্গের কম্পাঙ্ক $500\,\text{Hz}$ ও তরঙ্গদৈর্ঘ্য $0.68\,\text{m}$ হলে তরঙ্গবেগ কত?','$340\,\text{m s}^{-1}$','$735\,\text{m s}^{-1}$','$0.00136\,\text{m s}^{-1}$','$500.68\,\text{m s}^{-1}$','a','$v = f\lambda = 500 \times 0.68 = 340\,\text{m s}^{-1}$।');
+select pg_temp.add_mcq('phy1',9,'bn','board','standard',1,'$256\,\text{Hz}$ ও $260\,\text{Hz}$ কম্পাঙ্কের দুটি সুরশলাকা একসাথে বাজালে প্রতি সেকেন্ডে কয়টি বীট শোনা যাবে?','$2$','$4$','$516$','$258$','b','বীট সংখ্যা = কম্পাঙ্কের পার্থক্য $= 260 - 256 = 4$।');
+select pg_temp.add_mcq('phy1',10,'bn','board','standard',2,'আদর্শ গ্যাসের পরম তাপমাত্রা $4$ গুণ করলে গড় বর্গবেগের মূল (rms বেগ) কত গুণ হবে?','$2$ গুণ','$4$ গুণ','$16$ গুণ','$\sqrt2$ গুণ','a','$v_{rms} = \sqrt{3RT/M}$, তাই $v_{rms} \propto \sqrt T$; $\sqrt4 = 2$।');
+select pg_temp.add_mcq('phy1',10,'bn','board','standard',1,'প্রমাণ তাপমাত্রা ও চাপে (STP) $1\,\text{mol}$ আদর্শ গ্যাসের আয়তন প্রায় কত?','$22.4\,\text{L}$','$2.24\,\text{L}$','$224\,\text{L}$','$11.2\,\text{L}$','a','$0^\circ\text{C}$ ও $1\,\text{atm}$ চাপে $V = \dfrac{nRT}{P} \approx 22.4\,\text{L}$।');
+
+-- ───── HSC Physics 2nd paper (Bangla) ─────
+select pg_temp.add_mcq('phy2',1,'bn','board','standard',2,'একটি কার্নো ইঞ্জিন $500\,\text{K}$ ও $300\,\text{K}$ তাপমাত্রার মধ্যে কাজ করে। এর দক্ষতা কত?','$40\%$','$60\%$','$30\%$','$67\%$','a','$\eta = 1 - \dfrac{T_2}{T_1} = 1 - \dfrac{300}{500} = 0.4 = 40\%$।');
+select pg_temp.add_mcq('phy2',1,'bn','board','standard',1,'সমোষ্ণ প্রক্রিয়ায় আদর্শ গ্যাসের অন্তঃস্থ শক্তির পরিবর্তন কত?','শূন্য','বৃদ্ধি পায়','হ্রাস পায়','দ্বিগুণ হয়','a','আদর্শ গ্যাসের অন্তঃস্থ শক্তি শুধু তাপমাত্রার উপর নির্ভর করে; সমোষ্ণে $\Delta T = 0$, তাই $\Delta U = 0$।');
+select pg_temp.add_mcq('phy2',2,'bn','board','standard',1,'দুটি বিন্দু আধানের মধ্যবর্তী দূরত্ব দ্বিগুণ করলে তাদের মধ্যকার বল কত হবে?','$F/2$','$F/4$','$2F$','$4F$','b','কুলম্বের সূত্র: $F \propto \dfrac{1}{r^2}$; দূরত্ব দ্বিগুণ হলে বল $\tfrac14$ গুণ।');
+select pg_temp.add_mcq('phy2',2,'bn','board','standard',2,'$10\,\mu\text{F}$ ধারকত্বের একটি ধারককে $100\,\text{V}$ বিভবে চার্জিত করলে সঞ্চিত শক্তি কত?','$0.05\,\text{J}$','$0.5\,\text{J}$','$5\times10^{-4}\,\text{J}$','$1\,\text{J}$','a','$U = \tfrac12 CV^2 = \tfrac12 \times 10^{-5} \times 10^4 = 0.05\,\text{J}$।');
+select pg_temp.add_mcq('phy2',3,'bn','board','standard',1,'$4\,\Omega$ ও $12\,\Omega$ রোধ সমান্তরালে যুক্ত করলে তুল্য রোধ কত?','$16\,\Omega$','$3\,\Omega$','$8\,\Omega$','$0.33\,\Omega$','b','$R_p = \dfrac{R_1R_2}{R_1+R_2} = \dfrac{48}{16} = 3\,\Omega$।');
+select pg_temp.add_mcq('phy2',3,'bn','board','standard',2,'একটি কোষের তড়িচ্চালক শক্তি $12\,\text{V}$ ও অভ্যন্তরীণ রোধ $1\,\Omega$। বহিঃরোধ $5\,\Omega$ হলে বর্তনীর প্রবাহ কত?','$2\,\text{A}$','$2.4\,\text{A}$','$12\,\text{A}$','$1.5\,\text{A}$','a','$I = \dfrac{E}{R + r} = \dfrac{12}{5 + 1} = 2\,\text{A}$। অভ্যন্তরীণ রোধ বাদ দিলে ভুল উত্তর $2.4\,\text{A}$ আসে।');
+select pg_temp.add_mcq('phy2',4,'bn','board','twisted',2,'একটি আধান চৌম্বক ক্ষেত্রের সমান্তরালে চললে তার উপর চৌম্বক বল কত?','$qvB$','শূন্য','$qv/B$','$qB/v$','b','$F = qvB\sin\theta$; সমান্তরালে $\theta = 0$, তাই $F = 0$।');
+select pg_temp.add_mcq('phy2',4,'bn','board','standard',1,'দুটি সমান্তরাল তারে একই দিকে প্রবাহ চললে তারা পরস্পরকে কী করে?','আকর্ষণ করে','বিকর্ষণ করে','কোনো বল নেই','ঘুরতে থাকে','a','একই দিকের প্রবাহ আকর্ষণ করে, বিপরীত দিকের প্রবাহ বিকর্ষণ করে।');
+select pg_temp.add_mcq('phy2',5,'bn','board','standard',1,'পরিবর্তী প্রবাহের শীর্ষ ভোল্টেজ $311\,\text{V}$ হলে rms মান প্রায় কত?','$220\,\text{V}$','$311\,\text{V}$','$440\,\text{V}$','$156\,\text{V}$','a','$V_{rms} = \dfrac{V_0}{\sqrt2} = \dfrac{311}{1.414} \approx 220\,\text{V}$।');
+select pg_temp.add_mcq('phy2',5,'bn','board','standard',1,'একটি ট্রান্সফরমারের মুখ্য কুণ্ডলীতে $200$ পাক ও গৌণ কুণ্ডলীতে $1000$ পাক। মুখ্যে $220\,\text{V}$ দিলে গৌণে ভোল্টেজ কত?','$44\,\text{V}$','$1100\,\text{V}$','$220\,\text{V}$','$1000\,\text{V}$','b','$\dfrac{V_s}{V_p} = \dfrac{N_s}{N_p} \Rightarrow V_s = 220 \times \dfrac{1000}{200} = 1100\,\text{V}$।');
+select pg_temp.add_mcq('phy2',6,'bn','board','standard',1,'একটি উত্তল লেন্সের ফোকাস দূরত্ব $20\,\text{cm}$ হলে তার ক্ষমতা কত?','$+5\,\text{D}$','$-5\,\text{D}$','$+0.05\,\text{D}$','$+20\,\text{D}$','a','$P = \dfrac{1}{f\,(\text{m})} = \dfrac{1}{0.2} = +5\,\text{D}$; উত্তল লেন্সের ক্ষমতা ধনাত্মক।');
+select pg_temp.add_mcq('phy2',6,'bn','board','standard',1,'কাচের প্রতিসরাঙ্ক $1.5$ হলে কাচে আলোর বেগ কত?','$2\times10^8\,\text{m s}^{-1}$','$4.5\times10^8\,\text{m s}^{-1}$','$3\times10^8\,\text{m s}^{-1}$','$1.5\times10^8\,\text{m s}^{-1}$','a','$v = \dfrac{c}{n} = \dfrac{3\times10^8}{1.5} = 2\times10^8\,\text{m s}^{-1}$।');
+select pg_temp.add_mcq('phy2',7,'bn','board','standard',2,'ইয়ং-এর দ্বিচিড় পরীক্ষায় $\lambda = 600\,\text{nm}$, পর্দার দূরত্ব $1\,\text{m}$ এবং চিড়দ্বয়ের দূরত্ব $0.5\,\text{mm}$ হলে ডোরার প্রস্থ কত?','$1.2\,\text{mm}$','$0.3\,\text{mm}$','$12\,\text{mm}$','$0.12\,\text{mm}$','a','$\beta = \dfrac{\lambda D}{d} = \dfrac{600\times10^{-9} \times 1}{0.5\times10^{-3}} = 1.2\times10^{-3}\,\text{m}$।');
+select pg_temp.add_mcq('phy2',7,'bn','board','standard',1,'আলোর সমবর্তন প্রমাণ করে যে আলো —','অনুপ্রস্থ তরঙ্গ','অনুদৈর্ঘ্য তরঙ্গ','কণা প্রবাহ','স্থির তরঙ্গ','a','শুধু অনুপ্রস্থ তরঙ্গের কম্পনকে একটি তলে সীমাবদ্ধ করা যায়, তাই সমবর্তন অনুপ্রস্থ প্রকৃতির প্রমাণ।');
+select pg_temp.add_mcq('phy2',8,'bn','board','standard',2,'$5\times10^{14}\,\text{Hz}$ কম্পাঙ্কের একটি ফোটনের শক্তি কত? ($h = 6.63\times10^{-34}\,\text{J s}$)','$3.32\times10^{-19}\,\text{J}$','$1.33\times10^{-48}\,\text{J}$','$6.63\times10^{-19}\,\text{J}$','$3.32\times10^{-20}\,\text{J}$','a','$E = hf = 6.63\times10^{-34} \times 5\times10^{14} \approx 3.32\times10^{-19}\,\text{J}$।');
+select pg_temp.add_mcq('phy2',8,'bn','admission','standard',3,'কোনো বস্তু $0.6c$ বেগে চললে কাল দীর্ঘায়নের গুণক $\gamma$ কত?','$1.25$','$0.8$','$1.6$','$0.6$','a','$\gamma = \dfrac{1}{\sqrt{1 - v^2/c^2}} = \dfrac{1}{\sqrt{1 - 0.36}} = \dfrac{1}{0.8} = 1.25$।');
+select pg_temp.add_mcq('phy2',9,'bn','board','standard',2,'একটি তেজস্ক্রিয় পদার্থের অর্ধায়ু $5$ দিন। $20$ দিন পর মূল পদার্থের কত অংশ অবশিষ্ট থাকবে?','$1/4$','$1/8$','$1/16$','$1/32$','c','$20$ দিন $= 4$টি অর্ধায়ু; অবশিষ্ট $= (1/2)^4 = 1/16$।');
+select pg_temp.add_mcq('phy2',9,'bn','board','standard',1,'হাইড্রোজেন পরমাণুর প্রথম বোর কক্ষপথে ইলেকট্রনের শক্তি কত?','$-13.6\,\text{eV}$','$-3.4\,\text{eV}$','$+13.6\,\text{eV}$','$-1.51\,\text{eV}$','a','$E_n = -\dfrac{13.6}{n^2}\,\text{eV}$; $n = 1$ হলে $-13.6\,\text{eV}$।');
+select pg_temp.add_mcq('phy2',10,'bn','board','standard',1,'p-টাইপ অর্ধপরিবাহী তৈরিতে কোন ভেজাল মেশানো হয়?','বোরন','ফসফরাস','আর্সেনিক','অ্যান্টিমনি','a','p-টাইপের জন্য ত্রিযোজী (গ্রাহক) পরমাণু লাগে, যেমন বোরন। বাকিগুলো পঞ্চযোজী, n-টাইপ বানায়।');
+select pg_temp.add_mcq('phy2',10,'bn','board','standard',1,'$(1011)_2$ এর দশমিক মান কত?','$11$','$13$','$9$','$1011$','a','$1\cdot2^3 + 0\cdot2^2 + 1\cdot2^1 + 1\cdot2^0 = 8 + 0 + 2 + 1 = 11$।');
+select pg_temp.add_mcq('phy2',11,'bn','board','standard',1,'আলোকবর্ষ কিসের একক?','দূরত্বের','সময়ের','বেগের','শক্তির','a','আলো এক বছরে যত দূরত্ব অতিক্রম করে, তা এক আলোকবর্ষ (প্রায় $9.46\times10^{15}\,\text{m}$)।');
+select pg_temp.add_mcq('phy2',11,'bn','board','standard',2,'চন্দ্রশেখর সীমা প্রায় কত সৌর ভরের সমান?','$1.4$','$3$','$0.5$','$10$','a','এর চেয়ে বেশি ভরের শ্বেত বামন নিজের মহাকর্ষে টিকে থাকতে পারে না; সীমাটি প্রায় $1.4$ সৌর ভর।');
+
+-- ───── CSCA Mathematics (English) ─────
+select pg_temp.add_mcq('csca_math',1,'en','csca','standard',1,'If $A = \{1, 2, 3\}$ and $B = \{2, 3, 4\}$, then $A \cap B =$','$\{2, 3\}$','$\{1, 2, 3, 4\}$','$\{1\}$','$\{4\}$','a','The intersection contains the elements common to both sets: $2$ and $3$.');
+select pg_temp.add_mcq('csca_math',1,'en','csca','standard',2,'The solution set of $x^2 - 5x + 6 < 0$ is','$2 < x < 3$','$x < 2$ or $x > 3$','$-3 < x < -2$','$x > 3$','a','$x^2 - 5x + 6 = (x-2)(x-3) < 0$ holds between the roots: $2 < x < 3$.');
+select pg_temp.add_mcq('csca_math',2,'en','csca','standard',1,'The domain of $f(x) = \log_2(x - 1)$ is','$x > 1$','$x \ge 1$','$x > 0$','all real numbers','a','A logarithm needs a positive argument: $x - 1 > 0 \Rightarrow x > 1$.');
+select pg_temp.add_mcq('csca_math',2,'en','csca','standard',1,'In an arithmetic sequence, $a_1 = 3$ and $d = 4$. Find $a_{10}$.','$39$','$43$','$40$','$35$','a','$a_n = a_1 + (n-1)d = 3 + 9 \times 4 = 39$.');
+select pg_temp.add_mcq('csca_math',2,'en','csca','standard',2,'If $f(x) = x^3$, then $f''(2) =$','$12$','$8$','$6$','$4$','a','$f''(x) = 3x^2$, so $f''(2) = 3 \times 4 = 12$.');
+select pg_temp.add_mcq('csca_math',3,'en','csca','standard',2,'The distance from the origin to the line $3x + 4y - 10 = 0$ is','$2$','$10$','$5$','$2.5$','a','$d = \dfrac{|3\cdot0 + 4\cdot0 - 10|}{\sqrt{3^2 + 4^2}} = \dfrac{10}{5} = 2$.');
+select pg_temp.add_mcq('csca_math',3,'en','csca','standard',1,'The modulus of the complex number $z = 3 + 4i$ is','$5$','$7$','$25$','$1$','a','$|z| = \sqrt{3^2 + 4^2} = \sqrt{25} = 5$.');
+select pg_temp.add_mcq('csca_math',4,'en','csca','standard',1,'Two fair coins are tossed. The probability of getting two heads is','$\tfrac14$','$\tfrac12$','$\tfrac34$','$\tfrac13$','a','Outcomes: HH, HT, TH, TT — only one of four is HH.');
+select pg_temp.add_mcq('csca_math',4,'en','csca','standard',1,'The mean of the data $2, 4, 6, 8$ is','$5$','$4$','$6$','$20$','a','Mean $= \dfrac{2 + 4 + 6 + 8}{4} = \dfrac{20}{4} = 5$.');
+
+-- ───── CSCA Physics (English) ─────
+select pg_temp.add_mcq('csca_phy',1,'en','csca','standard',1,'A car starts from rest with acceleration $2\,\text{m/s}^2$. How far does it travel in $5\,\text{s}$?','$25\,\text{m}$','$10\,\text{m}$','$50\,\text{m}$','$12.5\,\text{m}$','a','$s = \tfrac12 at^2 = \tfrac12 \times 2 \times 25 = 25\,\text{m}$.');
+select pg_temp.add_mcq('csca_phy',1,'en','csca','standard',1,'A $6\,\text{N}$ horizontal force acts on a $2\,\text{kg}$ block on a frictionless surface. Its acceleration is','$3\,\text{m/s}^2$','$12\,\text{m/s}^2$','$0.33\,\text{m/s}^2$','$4\,\text{m/s}^2$','a','$a = F/m = 6/2 = 3\,\text{m/s}^2$.');
+select pg_temp.add_mcq('csca_phy',1,'en','csca','standard',2,'The period of a simple pendulum of length $1\,\text{m}$ ($g = 9.8\,\text{m/s}^2$) is about','$2.0\,\text{s}$','$1.0\,\text{s}$','$6.3\,\text{s}$','$0.5\,\text{s}$','a','$T = 2\pi\sqrt{l/g} = 2\pi\sqrt{1/9.8} \approx 2.0\,\text{s}$.');
+select pg_temp.add_mcq('csca_phy',2,'en','csca','standard',1,'Two $6\,\Omega$ resistors are connected in series to a $12\,\text{V}$ battery (no internal resistance). The current is','$1\,\text{A}$','$2\,\text{A}$','$4\,\text{A}$','$0.5\,\text{A}$','a','$R = 6 + 6 = 12\,\Omega$, so $I = V/R = 12/12 = 1\,\text{A}$.');
+select pg_temp.add_mcq('csca_phy',2,'en','csca','standard',2,'A straight wire of length $0.3\,\text{m}$ carries $2\,\text{A}$ perpendicular to a $0.5\,\text{T}$ field. The magnetic force on it is','$0.3\,\text{N}$','$3\,\text{N}$','$0.15\,\text{N}$','$1.2\,\text{N}$','a','$F = BIL = 0.5 \times 2 \times 0.3 = 0.3\,\text{N}$.');
+select pg_temp.add_mcq('csca_phy',3,'en','csca','standard',2,'A gas expands by $0.002\,\text{m}^3$ at a constant pressure of $1.0\times10^5\,\text{Pa}$. The work done by the gas is','$200\,\text{J}$','$2000\,\text{J}$','$20\,\text{J}$','$50\,\text{J}$','a','$W = P\Delta V = 1.0\times10^5 \times 0.002 = 200\,\text{J}$.');
+select pg_temp.add_mcq('csca_phy',3,'en','csca','standard',1,'At constant pressure, the absolute temperature of an ideal gas is doubled. Its volume','doubles','halves','stays the same','becomes four times','a','$PV = nRT$ with $P$ constant gives $V \propto T$.');
+select pg_temp.add_mcq('csca_phy',4,'en','csca','standard',2,'The critical angle for light going from glass ($n = 1.5$) to air is about','$41.8^\circ$','$48.2^\circ$','$30^\circ$','$60^\circ$','a','$\sin C = 1/n = 1/1.5 = 0.667$, so $C \approx 41.8^\circ$.');
+select pg_temp.add_mcq('csca_phy',5,'en','csca','standard',1,'In the photoelectric effect, if the light frequency is below the threshold frequency, then','no electrons are emitted, however bright the light','fewer electrons are emitted','electrons are emitted with lower speed','emission starts after a delay','a','Each photon has energy $hf$; below threshold $hf$ is less than the work function, so no electron escapes regardless of intensity.');
+select pg_temp.add_mcq('csca_phy',5,'en','csca','standard',1,'After three half-lives, what fraction of a radioactive sample remains?','$1/8$','$1/3$','$1/6$','$1/9$','a','$(1/2)^3 = 1/8$.');
