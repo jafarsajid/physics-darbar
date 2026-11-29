@@ -99,9 +99,9 @@ export async function startAttempt(assignmentId: string) {
   // RLS: this only returns the assignment if it targets this student or one of their batches
   const { data: a } = await supabase.from("assignments")
     .select("id, quiz_id, opens_at, due_at, max_attempts").eq("id", assignmentId).single();
-  if (!a || !a.quiz_id) return { error: "এই কাজটা পাওয়া যায়নি।" } as const;
-  if (new Date(a.opens_at) > new Date()) return { error: "এটা এখনো খোলেনি।" } as const;
-  if (a.due_at && new Date(a.due_at) < new Date()) return { error: "সময় শেষ হয়ে গেছে।" } as const;
+  if (!a || !a.quiz_id) return { error: "s.err.notFound" } as const;
+  if (new Date(a.opens_at) > new Date()) return { error: "s.err.notOpen" } as const;
+  if (a.due_at && new Date(a.due_at) < new Date()) return { error: "s.err.closed" } as const;
 
   const admin = createAdminClient();
   const { data: mine } = await admin.from("attempts")
@@ -109,7 +109,7 @@ export async function startAttempt(assignmentId: string) {
     .order("started_at", { ascending: false });
   const open = (mine ?? []).find((t) => !t.submitted_at);
   if (open) return { attemptId: open.id, startedAt: open.started_at, quizId: a.quiz_id } as const;
-  if ((mine ?? []).length >= a.max_attempts) return { error: "সর্বোচ্চ সংখ্যকবার দেওয়া হয়ে গেছে।", done: mine![0].id } as const;
+  if ((mine ?? []).length >= a.max_attempts) return { error: "s.err.max", done: mine![0].id } as const;
 
   const { data: created } = await admin.from("attempts")
     .insert({ quiz_id: a.quiz_id, assignment_id: a.id, student_id: me.id })

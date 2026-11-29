@@ -2,21 +2,23 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { checkAnswer, submitAttempt } from "../actions";
+import type { Key } from "@/lib/i18n/dict";
 
 export type Feedback = { chosen: string; correct: string[]; isCorrect: boolean; explanationHtml: string | null };
 
-type Q = { id: string; html: string; options: { key: string; html: string }[] };
-const KEY_BN: Record<string, string> = { a: "ক", b: "খ", c: "গ", d: "ঘ" };
+type Q = { id: string; html: string; options: { key: string; label: string; html: string }[] };
+type Text = Record<Key, string>;
 
 function mmss(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export default function QuizRunner({ title, attemptId, questions, endsAt, practice = false, initialChecked = {} }: {
+export default function QuizRunner({ title, attemptId, questions, endsAt, practice = false, initialChecked = {}, text }: {
   title: string; attemptId: string; questions: Q[]; endsAt: number | null;
-  practice?: boolean; initialChecked?: Record<string, Feedback>;
+  practice?: boolean; initialChecked?: Record<string, Feedback>; text: Text;
 }) {
+  const t = (k: Key) => text[k];
   const [checked, setChecked] = useState<Record<string, Feedback>>(initialChecked);
   const [checking, startCheck] = useTransition();
   const storeKey = `pd-attempt-${attemptId}`;
@@ -88,7 +90,7 @@ export default function QuizRunner({ title, attemptId, questions, endsAt, practi
     }
   }
 
-  if (questions.length === 0) return <p className="card p-6">এই কুইজে কোনো প্রশ্ন নেই।</p>;
+  if (questions.length === 0) return <p className="card p-6">{t("s.noQuestions")}</p>;
   const q = questions[idx];
   const answered = Object.keys(chosen).length;
   const left = endsAt ? endsAt - now : null;
@@ -98,7 +100,7 @@ export default function QuizRunner({ title, attemptId, questions, endsAt, practi
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="font-semibold">{title}</h1>
-          <p className="text-xs text-muted">{answered}/{questions.length} উত্তর দেওয়া হয়েছে</p>
+          <p className="text-xs text-muted">{answered}/{questions.length} {t("s.answered")}</p>
         </div>
         {left !== null && (
           <div className={`rounded-lg px-3 py-1 font-mono text-lg ${left < 60_000 ? "bg-danger text-white" : "bg-surface-2"}`}>
@@ -131,7 +133,7 @@ export default function QuizRunner({ title, attemptId, questions, endsAt, practi
             return (
               <button key={o.key} onClick={() => pick(o.key)} disabled={!!fb}
                 className={`flex w-full gap-3 rounded-lg border p-3 text-left ${style}`}>
-                <span className="text-muted">{KEY_BN[o.key]}.</span>
+                <span className="text-muted">{o.label}.</span>
                 <span dangerouslySetInnerHTML={{ __html: o.html }} />
                 {fb?.correct.includes(o.key) && <span className="ml-auto text-ok">✓</span>}
                 {fb && fb.chosen === o.key && !fb.isCorrect && <span className="ml-auto text-danger">✗</span>}
@@ -139,26 +141,26 @@ export default function QuizRunner({ title, attemptId, questions, endsAt, practi
             );
           })}
         </div>
-        {practice && checking && !checked[q.id] && <p className="text-sm text-muted">মিলিয়ে দেখা হচ্ছে…</p>}
+        {practice && checking && !checked[q.id] && <p className="text-sm text-muted">{t("s.checking")}</p>}
         {checked[q.id] && (
           <div className={`rounded-lg p-3 text-sm ${checked[q.id].isCorrect ? "bg-surface-2" : "border border-danger"}`}>
-            <div className="mb-1 font-semibold">{checked[q.id].isCorrect ? "✅ সঠিক!" : "❌ ভুল হয়েছে"}</div>
+            <div className="mb-1 font-semibold">{checked[q.id].isCorrect ? t("s.right") : t("s.wrong")}</div>
             {checked[q.id].explanationHtml && <div dangerouslySetInnerHTML={{ __html: checked[q.id].explanationHtml! }} />}
           </div>
         )}
       </div>
 
       <div className="flex items-center justify-between">
-        <button className="btn-ghost" onClick={() => go(idx - 1)} disabled={idx === 0}>← আগের</button>
+        <button className="btn-ghost" onClick={() => go(idx - 1)} disabled={idx === 0}>{t("s.prev")}</button>
         {idx < questions.length - 1 ? (
-          <button className="btn-ghost" onClick={() => go(idx + 1)}>পরের →</button>
+          <button className="btn-ghost" onClick={() => go(idx + 1)}>{t("s.next")}</button>
         ) : (
           <button className="btn" disabled={pending}
             onClick={() => {
               const missing = questions.length - answered;
-              if (missing === 0 || confirm(`${missing}টা প্রশ্নের উত্তর দেননি। তবুও জমা দেবেন?`)) submit();
+              if (missing === 0 || confirm(`${missing}${t("s.unanswered")}`)) submit();
             }}>
-            {pending ? "জমা হচ্ছে…" : "জমা দিন"}
+            {pending ? t("s.submitting") : t("s.submit")}
           </button>
         )}
       </div>

@@ -1,30 +1,33 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getProfile } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
+import PhysicsBackdrop from "@/components/PhysicsBackdrop";
+import LangSwitch from "@/components/LangSwitch";
+import ThemeToggle from "@/components/ThemeToggle";
+import LoginForm from "./login/LoginForm";
 
-// Landing page. Branding / portfolio slots are intentionally empty for now.
+// Front page = login. (Portfolio / branding will be added here later.)
 export default async function Home() {
   const profile = await getProfile().catch(() => null);
-  if (profile?.is_active) redirect(profile.role === "teacher" ? "/teacher" : "/student");
+  if (profile?.is_active) {
+    if (profile.must_change_password) redirect("/change-password");
+    redirect(profile.role === "teacher" ? "/teacher" : "/student");
+  }
+  const { lang, t } = await getT();
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col px-5">
-      <header className="flex items-center justify-between py-5">
-        <span className="text-lg font-semibold">Physics Darbar</span>
-        <Link href="/login" className="btn">লগইন</Link>
-      </header>
-
-      <section className="flex flex-1 flex-col justify-center gap-5 pb-24">
-        <h1 className="text-3xl font-bold leading-tight sm:text-4xl">
-          বাস্তব উদাহরণ থেকে ধারণা,<br />ধারণা থেকে টাইপ, টাইপ থেকে দক্ষতা।
-        </h1>
-        <p className="max-w-xl text-muted">
-          HSC, ইঞ্জিনিয়ারিং ও ক-ইউনিট ভর্তি, আর CSCA-র শিক্ষার্থীদের জন্য প্র্যাকটিস, এক্সাম আর অগ্রগতির হিসাব এক জায়গায়।
-        </p>
-        <div className="flex gap-3">
-          <Link href="/login" className="btn">শিক্ষার্থী লগইন</Link>
+    <main className="relative flex min-h-screen flex-col overflow-hidden">
+      <PhysicsBackdrop />
+      <header className="relative z-10 flex items-center justify-between px-5 py-4">
+        <span className="text-lg font-semibold">{t("app.name")}</span>
+        <div className="flex items-center gap-2">
+          <LangSwitch lang={lang} />
+          <ThemeToggle label={t("common.theme")} />
         </div>
-        {/* TODO(later): portfolio, tracks, live demo quiz, contact */}
+      </header>
+      <section className="relative z-10 flex flex-1 flex-col items-center justify-center gap-6 px-5 pb-16">
+        <p className="max-w-md text-center text-lg text-muted">{t("login.tagline")}</p>
+        <LoginForm lang={lang} />
       </section>
     </main>
   );

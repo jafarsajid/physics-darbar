@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { requireTeacher } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getT } from "@/lib/i18n/server";
+import type { Key } from "@/lib/i18n/dict";
 import {
   USERNAME_PATTERN, generateTempPassword, normalizeUsername, usernameToEmail,
 } from "@/lib/config";
@@ -12,18 +14,18 @@ export type CreateState = { error?: string; created?: Credential[]; failed?: str
 
 async function createOne(
   admin: ReturnType<typeof createAdminClient>,
-  name: string, rawUsername: string, medium: "bn" | "en", batchId: string | null,
+  name: string, rawUsername: string, medium: "bn" | "en", batchId: string | null, t: (k: Key) => string,
 ): Promise<Credential | string> {
   const username = normalizeUsername(rawUsername);
-  if (!name) return `${rawUsername}: নাম নেই`;
-  if (!USERNAME_PATTERN.test(username)) return `${rawUsername}: username ঠিক নয় (৩–৩২, a-z 0-9 . _ -)`;
+  if (!name) return `${rawUsername}: ${t("st.err.noName")}`;
+  if (!USERNAME_PATTERN.test(username)) return `${rawUsername}: ${t("st.err.badUser")}`;
 
   const password = generateTempPassword();
   const { data, error } = await admin.auth.admin.createUser({
     email: usernameToEmail(username), password, email_confirm: true,
   });
   if (error || !data.user) {
-    return `${username}: ${error?.message?.includes("already") ? "এই username আগে থেকেই আছে" : error?.message}`;
+    return `${username}: ${error?.message?.includes("already") ? t("st.err.taken") : error?.message}`;
   }
   const { error: pErr } = await admin.from("profiles").insert({
     id: data.user.id, role: "student", username, full_name: name, medium, must_change_password: true,
@@ -41,19 +43,20 @@ async function createOne(
  */
 export async function createStudents(_: CreateState, formData: FormData): Promise<CreateState> {
   await requireTeacher();
+  const { t } = await getT();
   const medium = (String(formData.get("medium")) === "en" ? "en" : "bn") as "bn" | "en";
   const batchId = String(formData.get("batch_id") ?? "") || null;
   const lines = String(formData.get("lines") ?? "")
     .split("\n").map((l) => l.trim()).filter(Boolean);
-  if (lines.length === 0) return { error: "অন্তত একজন শিক্ষার্থীর নাম আর username দিন।" };
-  if (lines.length > 100) return { error: "একবারে সর্বোচ্চ ১০০ জন।" };
+  if (lines.length === 0) return { error: t("st.err.none") };
+  if (lines.length > 100) return { error: t("st.err.max") };
 
   const admin = createAdminClient();
   const created: Credential[] = [];
   const failed: string[] = [];
   for (const line of lines) {
     const [name, username] = line.split(/[,\t]/).map((s) => s?.trim() ?? "");
-    const r = await createOne(admin, name, username ?? "", medium, batchId);
+    const r = await createOne(admin, name, username ?? "", medium, batchId, t);
     if (typeof r === "string") failed.push(r); else created.push(r);
   }
   revalidatePath("/teacher/students");
@@ -82,8 +85,9 @@ export type BatchState = { error?: string; ok?: boolean } | undefined;
 
 export async function createBatch(_: BatchState, formData: FormData): Promise<BatchState> {
   await requireTeacher();
+  const { t } = await getT();
   const name = String(formData.get("name") ?? "").trim();
-  if (!name) return { error: "ব্যাচের নাম দিন।" };
+  if (!name) return { error: t("st.err.batchName") };
   const { error } = await createAdminClient().from("batches").insert({
     name,
     track: String(formData.get("track") ?? "hsc"),

@@ -1,18 +1,24 @@
 import Shell, { type NavItem } from "@/components/Shell";
 import { requireStudent } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-const NAV: NavItem[] = [
-  { href: "/student", label: "আমার পাতা" },
-  { href: "/student/tasks", label: "কাজ ও এক্সাম" },
-  { href: "/student/roadmap", label: "রোডম্যাপ", soon: true },
-  { href: "/student/practice", label: "নিজে প্র্যাকটিস", soon: true },
-  { href: "/student/report", label: "আমার রিপোর্ট", soon: true },
-  { href: "/student/calendar", label: "ক্যালেন্ডার", soon: true },
-];
-
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
   const me = await requireStudent();
-  return <Shell title="শিক্ষার্থী" user={me.full_name} nav={NAV}>{children}</Shell>;
+  const { lang, t } = await getT();
+  const nav: NavItem[] = [
+    { href: "/student", label: t("nav.home") },
+    { href: "/student/tasks", label: t("nav.tasks") },
+    { href: "/student/roadmap", label: t("nav.roadmap"), soon: true },
+    { href: "/student/practice", label: t("nav.practice"), soon: true },
+    { href: "/student/report", label: t("nav.myReport"), soon: true },
+    { href: "/student/calendar", label: t("nav.calendar"), soon: true },
+  ];
+  return (
+    <Shell title={t("role.student")} user={me.full_name} nav={nav} lang={lang}
+      labels={{ logout: t("common.logout"), theme: t("common.theme"), soon: t("common.soon"), app: t("app.name") }}>
+      {children}
+    </Shell>
+  );
 }

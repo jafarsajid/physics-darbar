@@ -4,17 +4,19 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireTeacher } from "@/lib/auth";
+import type { Key } from "@/lib/i18n/dict";
 import { createClient } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n/server";
 
 export type QState = { error?: string } | undefined;
 
 const KEYS = ["a", "b", "c", "d"] as const;
 
 const schema = z.object({
-  body: z.string().trim().min(1, "প্রশ্ন লিখুন"),
-  chapter_id: z.string().uuid("অধ্যায় বেছে নিন"),
+  body: z.string().trim().min(1, "q.err.body"),
+  chapter_id: z.string().uuid("q.err.chapter"),
   topic_id: z.string().uuid().nullable(),
-  correct: z.enum(KEYS, { message: "সঠিক উত্তর বেছে নিন" }),
+  correct: z.enum(KEYS, { message: "q.err.correct" }),
   explanation: z.string().trim().nullable(),
   standard: z.enum(["board", "admission", "csca"]),
   novelty: z.enum(["standard", "twisted", "novel"]),
@@ -32,9 +34,10 @@ function orNull(v: FormDataEntryValue | null) {
 
 export async function saveQuestion(_: QState, formData: FormData): Promise<QState> {
   await requireTeacher();
+  const { t } = await getT();
   const id = orNull(formData.get("id"));
   const options = KEYS.map((k) => ({ key: k, text: String(formData.get(`opt_${k}`) ?? "").trim() }));
-  if (options.some((o) => !o.text)) return { error: "চারটা অপশনই লিখুন।" };
+  if (options.some((o) => !o.text)) return { error: t("q.err.options") };
 
   const parsed = schema.safeParse({
     body: formData.get("body"),
@@ -50,7 +53,10 @@ export async function saveQuestion(_: QState, formData: FormData): Promise<QStat
     source_board: orNull(formData.get("source_board")),
     source_year: orNull(formData.get("source_year")),
   });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "তথ্য ঠিক নেই" };
+  if (!parsed.success) {
+    const m = parsed.error.issues[0]?.message ?? "";
+    return { error: m.startsWith("q.err.") ? t(m as Key) : m };
+  }
   const { correct, explanation, ...q } = parsed.data;
 
   const supabase = await createClient();
@@ -62,7 +68,7 @@ export async function saveQuestion(_: QState, formData: FormData): Promise<QStat
     if (error) return { error: error.message };
   } else {
     const { data, error } = await supabase.from("questions").insert(row).select("id").single();
-    if (error || !data) return { error: error?.message ?? "সেভ হয়নি" };
+    if (error || !data) return { error: error?.message ?? "save failed" };
     questionId = data.id;
   }
   const { error: kErr } = await supabase.from("question_keys")
@@ -78,5 +84,14 @@ export async function deleteQuestion(id: string) {
   await requireTeacher();
   const supabase = await createClient();
   await supabase.from("questions").delete().eq("id", id);
+  revalidatePath("/teacher/questions");
+}
+
+/** Approve AI-drafted questions so they can be used in quizzes. */
+export async function approveQuestions(ids: string[]) {
+  await requireTeacher();
+  if (ids.length === 0) return;
+  const supabase = await createClient();
+  await supabase.from("questions").update({ review_status: "approved" }).in("id", ids);
   revalidatePath("/teacher/questions");
 }

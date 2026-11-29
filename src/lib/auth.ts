@@ -26,7 +26,7 @@ export async function getProfile(): Promise<Profile | null> {
 
 async function requireProfile(): Promise<Profile> {
   const profile = await getProfile();
-  if (!profile || !profile.is_active) redirect("/login");
+  if (!profile || !profile.is_active) redirect("/");
   if (profile.must_change_password) redirect("/change-password");
   return profile;
 }

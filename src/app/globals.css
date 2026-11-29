@@ -73,3 +73,13 @@ body {
 }
 .btn-ghost:hover { background: var(--surface-2); }
 .label { font-size: .85rem; color: var(--muted); margin-bottom: .3rem; display: block; }
+
+/* Login backdrop: slow drifting equations */
+@keyframes pd-drift {
+  0%   { transform: translate(0, 0) rotate(0deg); opacity: .10; }
+  50%  { transform: translate(18px, -26px) rotate(3deg); opacity: .22; }
+  100% { transform: translate(0, 0) rotate(0deg); opacity: .10; }
+}
+.pd-float { animation: pd-drift ease-in-out infinite; white-space: nowrap; }
+:root.light .pd-float { color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .pd-float { animation: none; opacity: .12; } }

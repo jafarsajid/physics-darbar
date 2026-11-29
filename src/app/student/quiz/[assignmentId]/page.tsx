@@ -3,18 +3,21 @@ import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getKeyedQuestions, getQuizQuestions } from "@/lib/quiz";
 import { renderMath } from "@/components/MathText";
+import { getT } from "@/lib/i18n/server";
+import { DICT, OPTION_LABEL, type Key } from "@/lib/i18n/dict";
 import { startAttempt } from "../actions";
 import QuizRunner, { type Feedback } from "./QuizRunner";
 
 export default async function TakeQuiz({ params }: { params: Promise<{ assignmentId: string }> }) {
   const { assignmentId } = await params;
+  const { lang, t } = await getT();
   const r = await startAttempt(assignmentId);
   if ("error" in r) {
     if ("done" in r && r.done) redirect(`/student/attempt/${r.done}`);
     return (
       <div className="card space-y-3 p-6">
-        <p>{r.error}</p>
-        <Link href="/student/tasks" className="btn-ghost text-sm">← কাজের তালিকা</Link>
+        <p>{t(r.error as Key)}</p>
+        <Link href="/student/tasks" className="btn-ghost text-sm">{t("s.backTasks")}</Link>
       </div>
     );
   }
@@ -47,12 +50,13 @@ export default async function TakeQuiz({ params }: { params: Promise<{ assignmen
   const prepared = questions.map((q) => ({
     id: q.id,
     html: renderMath(q.body),
-    options: q.options.map((o) => ({ key: o.key, html: renderMath(o.text) })),
+    options: q.options.map((o) => ({ key: o.key, label: OPTION_LABEL[q.lang ?? "bn"][o.key] ?? o.key, html: renderMath(o.text) })),
   }));
 
-  const endsAt = quiz?.time_limit_sec
-    ? new Date(r.startedAt).getTime() + quiz.time_limit_sec * 1000
-    : null;
+  const endsAt = quiz?.time_limit_sec ? new Date(r.startedAt).getTime() + quiz.time_limit_sec * 1000 : null;
 
-  return <QuizRunner title={quiz?.title ?? ""} attemptId={r.attemptId} questions={prepared} endsAt={endsAt} practice={practice} initialChecked={checked} />;
+  return (
+    <QuizRunner title={quiz?.title ?? ""} attemptId={r.attemptId} questions={prepared} endsAt={endsAt}
+      practice={practice} initialChecked={checked} text={DICT[lang]} />
+  );
 }

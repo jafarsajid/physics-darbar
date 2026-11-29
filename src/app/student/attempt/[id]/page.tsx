@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { requireStudent } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getKeyedQuestions } from "@/lib/quiz";
+import { getT } from "@/lib/i18n/server";
+import { OPTION_LABEL } from "@/lib/i18n/dict";
 import MathText from "@/components/MathText";
-
-const KEY_BN: Record<string, string> = { a: "ক", b: "খ", c: "গ", d: "ঘ" };
 
 export default async function AttemptReview({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const me = await requireStudent();
+  const { t } = await getT();
   const admin = createAdminClient();
 
   const { data: attempt } = await admin.from("attempts")
@@ -38,10 +39,11 @@ export default async function AttemptReview({ params }: { params: Promise<{ id: 
       </div>
 
       {quiz?.show_review === false ? (
-        <p className="card p-4 text-sm text-muted">এই এক্সামের ব্যাখ্যা শিক্ষক পরে দেখাবেন।</p>
+        <p className="card p-4 text-sm text-muted">{t("s.reviewLater")}</p>
       ) : list.map((q, i) => {
         const a = byQ.get(q.id);
         const mine = (a?.chosen as string[] | null)?.[0] ?? null;
+        const L = OPTION_LABEL[q.lang ?? "bn"];
         return (
           <div key={q.id} className={`card space-y-3 p-4 ${a?.is_correct ? "" : "border-danger"}`}>
             <div className="flex gap-2 font-medium">
@@ -55,22 +57,22 @@ export default async function AttemptReview({ params }: { params: Promise<{ id: 
                 const isMine = mine === o.key;
                 return (
                   <div key={o.key} className={`flex gap-2 rounded p-2 ${isRight ? "bg-surface-2 text-ok" : isMine ? "text-danger" : ""}`}>
-                    <span className="text-muted">{KEY_BN[o.key]}.</span><MathText text={o.text} />
-                    {isMine && <span className="ml-auto text-xs">আপনার উত্তর</span>}
+                    <span className="text-muted">{L[o.key]}.</span><MathText text={o.text} />
+                    {isMine && <span className="ml-auto text-xs">{t("s.yourAnswer")}</span>}
                   </div>
                 );
               })}
             </div>
             {q.explanation && (
               <div className="rounded-lg bg-surface-2 p-3 text-sm">
-                <div className="mb-1 text-xs text-muted">ব্যাখ্যা</div>
+                <div className="mb-1 text-xs text-muted">{t("s.explanation")}</div>
                 <MathText text={q.explanation} />
               </div>
             )}
           </div>
         );
       })}
-      <Link href="/student/tasks" className="btn-ghost">← কাজের তালিকা</Link>
+      <Link href="/student/tasks" className="btn-ghost">{t("s.backTasks")}</Link>
     </div>
   );
 }

@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n/server";
 
 export default async function TeacherDashboard() {
   const supabase = await createClient();
+  const { t } = await getT();
   const [students, batches, questions, topics] = await Promise.all([
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student").eq("is_active", true),
     supabase.from("batches").select("id", { count: "exact", head: true }).eq("is_active", true),
@@ -11,15 +13,15 @@ export default async function TeacherDashboard() {
   ]);
 
   const stats = [
-    { label: "সক্রিয় শিক্ষার্থী", value: students.count ?? 0, href: "/teacher/students" },
-    { label: "ব্যাচ", value: batches.count ?? 0, href: "/teacher/students" },
-    { label: "প্রশ্ন ব্যাংকে প্রশ্ন", value: questions.count ?? 0, href: "/teacher/questions" },
-    { label: "সিলেবাসের টপিক", value: topics.count ?? 0, href: "/teacher/syllabus" },
+    { label: t("dash.activeStudents"), value: students.count ?? 0, href: "/teacher/students" },
+    { label: t("dash.batches"), value: batches.count ?? 0, href: "/teacher/students" },
+    { label: t("dash.questions"), value: questions.count ?? 0, href: "/teacher/questions" },
+    { label: t("dash.topics"), value: topics.count ?? 0, href: "/teacher/syllabus" },
   ];
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">ড্যাশবোর্ড</h1>
+      <h1 className="text-2xl font-semibold">{t("nav.dashboard")}</h1>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
           <Link key={s.label} href={s.href} className="card p-4 hover:border-accent">
@@ -29,7 +31,7 @@ export default async function TeacherDashboard() {
         ))}
       </div>
       <div className="card p-4 text-sm text-muted">
-        দুর্বলতার সতর্কবার্তা, আসন্ন এক্সাম আর আজকের ক্লাস এখানে দেখাবে — কুইজ চালু হলে।
+        {t("dash.later")}
       </div>
     </div>
   );

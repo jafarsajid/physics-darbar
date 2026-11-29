@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type Option = { key: string; text: string };
-export type PublicQuestion = { id: string; body: string; image_path: string | null; options: Option[] };
+export type PublicQuestion = { id: string; body: string; image_path: string | null; options: Option[]; lang: "bn" | "en" };
 export type KeyedQuestion = PublicQuestion & { correct: string[]; explanation: string | null; type_id: string | null };
 
 function seededShuffle<T>(arr: T[], seed: string): T[] {
@@ -22,7 +22,7 @@ export async function getQuizQuestions(quizId: string, seed: string, shuffle: bo
   const admin = createAdminClient();
   const { data } = await admin
     .from("quiz_questions")
-    .select("position, questions(id, body, image_path, options)")
+    .select("position, questions(id, body, image_path, options, lang)")
     .eq("quiz_id", quizId)
     .order("position");
   const list = (data ?? [])
@@ -36,7 +36,7 @@ export async function getKeyedQuestions(quizId: string): Promise<Map<string, Key
   const admin = createAdminClient();
   const { data } = await admin
     .from("quiz_questions")
-    .select("questions(id, body, image_path, options, type_id, question_keys(correct, explanation))")
+    .select("questions(id, body, image_path, options, lang, type_id, question_keys(correct, explanation))")
     .eq("quiz_id", quizId);
   const map = new Map<string, KeyedQuestion>();
   for (const r of data ?? []) {
@@ -46,7 +46,7 @@ export async function getKeyedQuestions(quizId: string): Promise<Map<string, Key
     if (!q) continue;
     const k = Array.isArray(q.question_keys) ? q.question_keys[0] : q.question_keys;
     map.set(q.id, {
-      id: q.id, body: q.body, image_path: q.image_path, options: q.options, type_id: q.type_id,
+      id: q.id, body: q.body, image_path: q.image_path, options: q.options, lang: q.lang, type_id: q.type_id,
       correct: k?.correct ?? [], explanation: k?.explanation ?? null,
     });
   }

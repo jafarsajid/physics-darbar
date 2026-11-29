@@ -1,21 +1,27 @@
 import Shell, { type NavItem } from "@/components/Shell";
 import { requireTeacher } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-const NAV: NavItem[] = [
-  { href: "/teacher", label: "ড্যাশবোর্ড" },
-  { href: "/teacher/students", label: "শিক্ষার্থী ও ব্যাচ" },
-  { href: "/teacher/syllabus", label: "সিলেবাস ম্যাপ" },
-  { href: "/teacher/questions", label: "প্রশ্ন ব্যাংক" },
-  { href: "/teacher/quizzes", label: "কুইজ ও এক্সাম" },
-  { href: "/teacher/reports", label: "দুর্বলতার রিপোর্ট", soon: true },
-  { href: "/teacher/calendar", label: "ক্যালেন্ডার", soon: true },
-  { href: "/teacher/announcements", label: "এনাউন্সমেন্ট", soon: true },
-  { href: "/teacher/ai", label: "AI সেটিংস", soon: true },
-];
-
 export default async function TeacherLayout({ children }: { children: React.ReactNode }) {
   const me = await requireTeacher();
-  return <Shell title="শিক্ষক" user={me.full_name} nav={NAV}>{children}</Shell>;
+  const { lang, t } = await getT();
+  const nav: NavItem[] = [
+    { href: "/teacher", label: t("nav.dashboard") },
+    { href: "/teacher/students", label: t("nav.students") },
+    { href: "/teacher/syllabus", label: t("nav.syllabus") },
+    { href: "/teacher/questions", label: t("nav.questions") },
+    { href: "/teacher/quizzes", label: t("nav.quizzes") },
+    { href: "/teacher/reports", label: t("nav.reports"), soon: true },
+    { href: "/teacher/calendar", label: t("nav.calendar"), soon: true },
+    { href: "/teacher/announcements", label: t("nav.announcements"), soon: true },
+    { href: "/teacher/ai", label: t("nav.ai"), soon: true },
+  ];
+  return (
+    <Shell title={t("role.teacher")} user={me.full_name} nav={nav} lang={lang}
+      labels={{ logout: t("common.logout"), theme: t("common.theme"), soon: t("common.soon"), app: t("app.name") }}>
+      {children}
+    </Shell>
+  );
 }

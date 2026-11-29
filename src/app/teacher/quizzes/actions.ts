@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireTeacher } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n/server";
 
 export type QuizState = { error?: string } | undefined;
 
@@ -22,6 +23,7 @@ function shuffle<T>(a: T[]) {
  */
 export async function createQuizFromRecipe(_: QuizState, formData: FormData): Promise<QuizState> {
   await requireTeacher();
+  const { t } = await getT();
   const title = String(formData.get("title") ?? "").trim();
   const kind = String(formData.get("kind") ?? "quiz");
   const minutes = Number(formData.get("minutes") ?? 0);
@@ -32,10 +34,10 @@ export async function createQuizFromRecipe(_: QuizState, formData: FormData): Pr
     admission: Number(formData.get("n_admission") ?? 0),
     csca: Number(formData.get("n_csca") ?? 0),
   };
-  if (!title) return { error: "শিরোনাম দিন।" };
-  if (chapterIds.length === 0) return { error: "অন্তত একটা অধ্যায় বেছে নিন।" };
+  if (!title) return { error: t("qz.err.title") };
+  if (chapterIds.length === 0) return { error: t("qz.err.chapter") };
   const total = counts.board + counts.admission + counts.csca;
-  if (total < 1 || total > 200) return { error: "মোট প্রশ্ন ১ থেকে ২০০ এর মধ্যে দিন।" };
+  if (total < 1 || total > 200) return { error: t("qz.err.count") };
 
   const supabase = await createClient();
   const picked: string[] = [];
@@ -47,17 +49,17 @@ export async function createQuizFromRecipe(_: QuizState, formData: FormData): Pr
       .eq("format", "mcq").eq("review_status", "approved");
     const pool = shuffle((data ?? []).map((r) => r.id));
     picked.push(...pool.slice(0, n));
-    if (pool.length < n) short.push(`${std}: ${n} চাওয়া, আছে ${pool.length}`);
+    if (pool.length < n) short.push(`${std}: ${t("qz.asked")} ${n}, ${t("qz.have")} ${pool.length}`);
   }
   if (picked.length === 0) {
-    return { error: `এই অধ্যায়ে যথেষ্ট প্রশ্ন নেই (${short.join(", ")})। আগে প্রশ্ন ব্যাংকে প্রশ্ন যোগ করুন।` };
+    return { error: `${t("qz.err.empty")} (${short.join(", ")})` };
   }
 
   const { data: quiz, error } = await supabase.from("quizzes").insert({
     title, kind, time_limit_sec: minutes > 0 ? Math.round(minutes * 60) : null,
     recipe: { chapters: chapterIds, lang, ...counts, shortfall: short },
   }).select("id").single();
-  if (error || !quiz) return { error: error?.message ?? "কুইজ তৈরি হয়নি" };
+  if (error || !quiz) return { error: error?.message ?? "error" };
 
   await supabase.from("quiz_questions").insert(
     shuffle(picked).map((question_id, position) => ({ quiz_id: quiz.id, question_id, position })),
@@ -77,14 +79,15 @@ export type AssignState = { error?: string; ok?: boolean } | undefined;
 
 export async function assignQuiz(_: AssignState, formData: FormData): Promise<AssignState> {
   await requireTeacher();
+  const { t } = await getT();
   const quizId = String(formData.get("quiz_id"));
   const target = String(formData.get("target") ?? "");        // "b:<id>" or "s:<id>"
   const [kind, targetId] = target.split(":");
-  if (!targetId || (kind !== "b" && kind !== "s")) return { error: "কাকে দেবেন বেছে নিন।" };
+  if (!targetId || (kind !== "b" && kind !== "s")) return { error: t("qz.err.target") };
 
   const supabase = await createClient();
   const { data: quiz } = await supabase.from("quizzes").select("title, kind").eq("id", quizId).single();
-  if (!quiz) return { error: "কুইজ পাওয়া যায়নি" };
+  if (!quiz) return { error: "quiz not found" };
 
   const opens = String(formData.get("opens_at") ?? "");
   const due = String(formData.get("due_at") ?? "");
@@ -102,7 +105,7 @@ export async function assignQuiz(_: AssignState, formData: FormData): Promise<As
     due_at: toTs(due),
     max_attempts: Math.max(1, Number(formData.get("max_attempts") ?? 1)),
   }).select("id, opens_at, due_at").single();
-  if (error || !a) return { error: error?.message ?? "অ্যাসাইন হয়নি" };
+  if (error || !a) return { error: error?.message ?? "error" };
 
   // Show it on the calendar
   await supabase.from("events").insert({
