@@ -911,3 +911,67 @@ select pg_temp.add_mcq('csca_phy',3,'en','csca','standard',1,'At constant pressu
 select pg_temp.add_mcq('csca_phy',4,'en','csca','standard',2,'The critical angle for light going from glass ($n = 1.5$) to air is about','$41.8^\circ$','$48.2^\circ$','$30^\circ$','$60^\circ$','a','$\sin C = 1/n = 1/1.5 = 0.667$, so $C \approx 41.8^\circ$.');
 select pg_temp.add_mcq('csca_phy',5,'en','csca','standard',1,'In the photoelectric effect, if the light frequency is below the threshold frequency, then','no electrons are emitted, however bright the light','fewer electrons are emitted','electrons are emitted with lower speed','emission starts after a delay','a','Each photon has energy $hf$; below threshold $hf$ is less than the work function, so no electron escapes regardless of intensity.');
 select pg_temp.add_mcq('csca_phy',5,'en','csca','standard',1,'After three half-lives, what fraction of a radioactive sample remains?','$1/8$','$1/3$','$1/6$','$1/9$','a','$(1/2)^3 = 1/8$.');
+
+-- ===== supabase/migrations/0007_csca_chemistry.sql =====
+-- CSCA Chemistry (official 2025 syllabus outline; 48 single-answer MCQs, 60 min, 100 marks)
+insert into subjects (code, name_bn, name_en, position, discipline, discipline_bn, exam) values
+  ('csca_chem', 'CSCA রসায়ন', 'CSCA Chemistry', 12, 'chemistry', 'রসায়ন', 'csca');
+
+insert into chapters (subject_id, number, name_bn, name_en)
+select s.id, c.number, c.name_bn, c.name_en
+from (values
+  ('csca_chem', 1, 'রসায়নের মৌলিক ধারণা ও গণনা', 'Basic Chemical Concepts and Calculations'),
+  ('csca_chem', 2, 'পদার্থের ধর্ম ও বিক্রিয়া', 'Properties and Reactions of Substances'),
+  ('csca_chem', 3, 'রাসায়নিক তত্ত্ব ও সূত্র', 'Chemical Theories and Laws'),
+  ('csca_chem', 4, 'রাসায়নিক পরীক্ষা ও প্রয়োগ', 'Chemical Experiments and Applications')
+) as c(code, number, name_bn, name_en)
+join subjects s on s.code = c.code;
+
+insert into topics (chapter_id, position, name_bn, name_en)
+select ch.id, t.pos, t.name_bn, t.name_en
+from (values
+  ('csca_chem',1,1,'পদার্থের শ্রেণিবিভাগ ও অবস্থার পরিবর্তন','Classification and state changes of matter'),
+  ('csca_chem',1,2,'রাসায়নিক সংকেত ও সমীকরণ লেখা','Chemical notation and writing equations'),
+  ('csca_chem',1,3,'দ্রবণের ঘনমাত্রা ও pH গণনা','Solution concentration and pH calculations'),
+  ('csca_chem',1,4,'পদার্থের পরিমাণ (মোল) সংক্রান্ত গণনা','Calculations with amount of substance (mole)'),
+  ('csca_chem',1,5,'আদর্শ গ্যাস সূত্রের প্রয়োগ','Applying the ideal gas law'),
+  ('csca_chem',2,1,'সাধারণ অজৈব পদার্থের ধর্ম','Properties of common inorganic substances'),
+  ('csca_chem',2,2,'মৌলিক জৈব যৌগ','Basic organic compounds'),
+  ('csca_chem',2,3,'জারণ-বিজারণ বিক্রিয়া শনাক্তকরণ','Identifying redox reactions'),
+  ('csca_chem',2,4,'আয়নিক বিক্রিয়া ও আয়ন শনাক্তকরণ','Ionic reactions and ion tests'),
+  ('csca_chem',3,1,'পরমাণুর গঠন ও পর্যায় সূত্র','Atomic structure and the periodic law'),
+  ('csca_chem',3,2,'রাসায়নিক বন্ধন ও আন্তঃআণবিক বল','Chemical bonds and intermolecular forces'),
+  ('csca_chem',3,3,'বিক্রিয়ার হার ও রাসায়নিক সাম্যাবস্থা','Reaction rate and chemical equilibrium'),
+  ('csca_chem',3,4,'তড়িৎবিশ্লেষ্য দ্রবণের তত্ত্ব','Theories of electrolyte solutions'),
+  ('csca_chem',4,1,'ল্যাবরেটরির নিরাপত্তা ও যন্ত্রপাতির ব্যবহার','Laboratory safety and apparatus'),
+  ('csca_chem',4,2,'সাধারণ গ্যাস প্রস্তুতি ও শনাক্তকরণ','Preparing and identifying common gases'),
+  ('csca_chem',4,3,'পৃথকীকরণ ও বিশোধন পদ্ধতি','Separation and purification methods'),
+  ('csca_chem',4,4,'শিল্প রাসায়নিক প্রক্রিয়ার বিশ্লেষণ','Analysis of industrial chemical processes')
+) as t(code, ch_no, pos, name_bn, name_en)
+join subjects s on s.code = t.code
+join chapters ch on ch.subject_id = s.id and ch.number = t.ch_no;
+
+-- ===== supabase/migrations/0008_csca_chem_starters.sql =====
+-- A few starter CSCA Chemistry MCQs (AI-written, drafts awaiting mentor review)
+create function pg_temp.add_mcq(
+  p_subject text, p_chapter int, p_lang medium, p_standard q_standard, p_novelty q_novelty, p_diff int,
+  p_body text, p_a text, p_b text, p_c text, p_d text, p_correct text, p_expl text
+) returns void language plpgsql as $$
+declare qid uuid; cid uuid;
+begin
+  select ch.id into cid from chapters ch join subjects s on s.id = ch.subject_id
+   where s.code = p_subject and ch.number = p_chapter;
+  insert into questions (chapter_id, format, body, options, lang, standard, novelty, difficulty, ai_generated, review_status)
+  values (cid, 'mcq', p_body,
+    jsonb_build_array(jsonb_build_object('key','a','text',p_a), jsonb_build_object('key','b','text',p_b),
+                      jsonb_build_object('key','c','text',p_c), jsonb_build_object('key','d','text',p_d)),
+    p_lang, p_standard, p_novelty, p_diff, true, 'draft')
+  returning id into qid;
+  insert into question_keys (question_id, correct, explanation) values (qid, jsonb_build_array(p_correct), p_expl);
+end $$;
+
+select pg_temp.add_mcq('csca_chem',1,'en','csca','standard',1,'What is the pH of a $0.01\,\text{mol/L}$ HCl solution?','$2$','$1$','$12$','$0.01$','a','HCl is a strong acid, so $[\text{H}^+] = 10^{-2}\,\text{mol/L}$ and $\text{pH} = -\log_{10}(10^{-2}) = 2$.');
+select pg_temp.add_mcq('csca_chem',1,'en','csca','standard',1,'How many moles are in $36\,\text{g}$ of water ($M = 18\,\text{g/mol}$)?','$2\,\text{mol}$','$0.5\,\text{mol}$','$18\,\text{mol}$','$36\,\text{mol}$','a','$n = m/M = 36/18 = 2\,\text{mol}$.');
+select pg_temp.add_mcq('csca_chem',2,'en','csca','standard',2,'Which of these is a redox reaction?','$\text{Zn} + \text{CuSO}_4 \rightarrow \text{ZnSO}_4 + \text{Cu}$','$\text{NaCl} + \text{AgNO}_3 \rightarrow \text{AgCl} + \text{NaNO}_3$','$\text{HCl} + \text{NaOH} \rightarrow \text{NaCl} + \text{H}_2\text{O}$','$\text{CaCO}_3 \rightarrow \text{CaO} + \text{CO}_2$','a','Zn goes from oxidation state $0$ to $+2$ (oxidised) and Cu from $+2$ to $0$ (reduced). The others keep every oxidation state unchanged.');
+select pg_temp.add_mcq('csca_chem',3,'en','csca','standard',2,'For $\text{N}_2(g) + 3\text{H}_2(g) \rightleftharpoons 2\text{NH}_3(g)$, increasing the pressure shifts the equilibrium','to the right','to the left','nowhere','first left, then right','a','Le Chatelier: higher pressure favours the side with fewer gas moles — $2$ on the right versus $4$ on the left.');
+select pg_temp.add_mcq('csca_chem',4,'en','csca','standard',1,'Which gas turns limewater milky?','$\text{CO}_2$','$\text{O}_2$','$\text{H}_2$','$\text{N}_2$','a','$\text{CO}_2 + \text{Ca(OH)}_2 \rightarrow \text{CaCO}_3\!\downarrow + \text{H}_2\text{O}$; the insoluble $\text{CaCO}_3$ makes it milky.');
