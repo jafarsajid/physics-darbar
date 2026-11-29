@@ -5,7 +5,7 @@ import { translator, type Key, type Lang } from "@/lib/i18n/dict";
 import type { ClientCatalog } from "@/lib/programs";
 import {
   addToBatch, createBatch, createProgram, createStudents, enrollStudent, removeFromBatch,
-  resetPassword, setActive, setProgramArchived, unenroll, type Credential,
+  deleteStudent, resetPassword, setActive, setProgramArchived, unenroll, type Credential,
 } from "./actions";
 
 type B = { id: string; name: string; program_id: string | null };
@@ -212,6 +212,10 @@ export function StudentRow({ student, batches, memberOf, enrollments, catalog, l
             onClick={() => start(() => setActive(student.id, !student.is_active))}>
             {student.is_active ? t("st.deactivate") : t("st.activate")}
           </button>
+          <button className="btn-ghost text-xs text-danger" disabled={pending}
+            onClick={() => {
+              if (confirm(`${student.full_name} (@${student.username})\n\n${t("st.confirmDelete")}`)) start(() => deleteStudent(student.id));
+            }}>{t("common.delete")}</button>
         </div>
       </div>
 

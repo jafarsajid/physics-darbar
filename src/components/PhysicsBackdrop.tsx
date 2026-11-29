@@ -18,7 +18,7 @@ function rand(i: number, salt: number) {
 export default function PhysicsBackdrop() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(91,157,255,0.15),transparent_60%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(200,181,96,0.12),transparent_60%)]" />
       {ITEMS.map((src, i) => {
         const left = Math.round(rand(i, 1) * 92);
         const top = Math.round(rand(i, 2) * 92);

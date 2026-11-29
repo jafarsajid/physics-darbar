@@ -178,3 +178,13 @@ export async function removeFromBatch(studentId: string, batchId: string) {
   await createAdminClient().from("batch_members").delete().eq("batch_id", batchId).eq("student_id", studentId);
   revalidatePath("/teacher/students");
 }
+
+/** Permanently removes a student: login, profile, enrolments, attempts and answers. Cannot be undone. */
+export async function deleteStudent(studentId: string) {
+  await requireTeacher();
+  const admin = createAdminClient();
+  const { data: p } = await admin.from("profiles").select("role").eq("id", studentId).single();
+  if (p?.role !== "student") return;              // never delete the mentor account from here
+  await admin.auth.admin.deleteUser(studentId);   // profile and everything linked cascade from this
+  revalidatePath("/teacher/students");
+}
