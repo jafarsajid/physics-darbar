@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpenCheck, CircleHelp, ClipboardList, Megaphone, Plus, Sparkles, Users } from "lucide-react";
+import { CircleHelp, ClipboardCheck, ClipboardList, Megaphone, Plus, Users, UsersRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n/server";
 import { getProfile } from "@/lib/auth";
@@ -16,13 +16,14 @@ function greetingKey(): Key {
 
 export default async function TeacherToday() {
   const supabase = await createClient();
-  const [{ lang, t }, me, students, batches, questions, topics] = await Promise.all([
+  const [{ lang, t }, me, students, batches, questions, toGrade] = await Promise.all([
     getT(),
     getProfile(),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student").eq("is_active", true),
     supabase.from("batches").select("id", { count: "exact", head: true }).eq("is_active", true),
     supabase.from("questions").select("id", { count: "exact", head: true }),
-    supabase.from("topics").select("id", { count: "exact", head: true }),
+    supabase.from("attempts").select("id", { count: "exact", head: true })
+      .eq("needs_grading", true).is("graded_at", null).not("submitted_at", "is", null),
   ]);
 
   const firstName = me?.full_name.trim().split(/\s+/)[0] ?? "";
@@ -30,15 +31,14 @@ export default async function TeacherToday() {
 
   const stats = [
     { label: t("dash.activeStudents"), value: students.count ?? 0, href: "/teacher/students", icon: Users },
-    { label: t("dash.batches"), value: batches.count ?? 0, href: "/teacher/students", icon: Users },
+    { label: t("dash.batches"), value: batches.count ?? 0, href: "/teacher/students", icon: UsersRound },
     { label: t("dash.questions"), value: questions.count ?? 0, href: "/teacher/questions", icon: CircleHelp },
-    { label: t("dash.topics"), value: topics.count ?? 0, href: "/teacher/syllabus", icon: BookOpenCheck },
+    { label: t("gr.title"), value: toGrade.count ?? 0, href: "/teacher/grade", icon: ClipboardCheck },
   ];
   const quick = [
     { href: "/teacher/quizzes", label: t("today.addQuiz"), icon: ClipboardList },
     { href: "/teacher/students", label: t("today.addStudent"), icon: Users },
     { href: "/teacher/announcements", label: t("today.addAnnouncement"), icon: Megaphone },
-    { href: "/teacher/ai", label: t("today.aiQuestions"), icon: Sparkles },
   ];
 
   return (
@@ -55,8 +55,7 @@ export default async function TeacherToday() {
         ))}
       </div>
 
-      <section className="space-y-2">
-        <h2 className="t-small font-medium text-muted">{t("today.quick")}</h2>
+      <section>
         <div className="flex flex-wrap gap-2">
           {quick.map((q) => (
             <Link key={q.href} href={q.href} className="btn-ghost">
@@ -65,8 +64,6 @@ export default async function TeacherToday() {
           ))}
         </div>
       </section>
-
-      <p className="card p-4 text-sm text-muted">{t("dash.later")}</p>
     </div>
   );
 }

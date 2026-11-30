@@ -12,7 +12,6 @@ export default function ChangePasswordForm({ lang }: { lang: Lang }) {
       <form action={action} className="card w-full max-w-sm space-y-4 p-6">
         <div>
           <h1 className="text-xl font-semibold">{t("pw.title")}</h1>
-          <p className="text-sm text-muted">{t("pw.sub")}</p>
         </div>
         <div>
           <label className="label">{t("pw.new")}</label>

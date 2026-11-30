@@ -15,7 +15,7 @@ export default async function Tasks() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader title={t("s.tasks")} />
-      {tasks.length === 0 && <EmptyState icon={<ClipboardList size={26} />} title={t("sh.allDone")} body={t("sh.allDoneBody")} />}
+      {tasks.length === 0 && <EmptyState icon={<ClipboardList size={26} />} title={t("sh.allDone")} />}
       {todo.length > 0 && (
         <section className="space-y-3"><h2 className="t-section">{t("sh.pending")}</h2>{todo.map((x) => <TaskCard key={x.id} task={x} lang={lang} />)}</section>
       )}

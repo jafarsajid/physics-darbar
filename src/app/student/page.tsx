@@ -39,7 +39,7 @@ export default async function StudentHome() {
         {todo.length === 0 ? (
           <div className="card flex items-center gap-3 p-4">
             <PartyPopper size={22} className="flex-none text-accent" />
-            <div><p className="font-semibold">{t("sh.allDone")}</p><p className="t-small text-muted">{t("sh.allDoneBody")}</p></div>
+            <p className="font-semibold">{t("sh.allDone")}</p>
           </div>
         ) : (
           <div className="space-y-3">

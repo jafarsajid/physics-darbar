@@ -32,7 +32,7 @@ export default async function QuizzesPage({ searchParams }: { searchParams: Prom
         action={<Link href="/teacher/quizzes/new" className="btn"><Plus size={18} />{t("qb.new")}</Link>} />
 
       {all.length === 0 ? (
-        <EmptyState icon={<ClipboardList size={26} />} title={t("qb.none")} body={t("qb.noneBody")}
+        <EmptyState icon={<ClipboardList size={26} />} title={t("qb.none")}
           action={{ href: "/teacher/quizzes/new", label: t("qb.first") }} />
       ) : (
         <>

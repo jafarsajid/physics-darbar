@@ -96,7 +96,7 @@ export default function PushPrompt({ lang, vapidKey, compact = false }: { lang: 
         <BellRing size={22} className="mt-0.5 flex-none text-accent" />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{t("push.title")}</p>
-          <p className="t-small mt-0.5 text-muted">{state === "denied" ? t("push.denied") : state === "unsupported" ? t("push.unsupported") : t("push.body")}</p>
+          {(state === "denied" || state === "unsupported") && <p className="t-small mt-0.5 text-muted">{t(state === "denied" ? "push.denied" : "push.unsupported")}</p>}
           {state === "ask" && (
             <button type="button" className="btn mt-3" disabled={pending} onClick={enable}>
               {pending ? <Loader2 size={17} className="spin" /> : <Bell size={17} />}{t("push.enable")}

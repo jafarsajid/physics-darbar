@@ -100,7 +100,7 @@ export default function StudentsView({
       {showArchive && (
         <section className="card mb-6 p-4">
           <div className="mb-3 flex items-start justify-between gap-3">
-            <div><h2 className="t-section">{t("s2.archiveTitle")}</h2><p className="t-small text-muted">{t("s2.archiveSub")}</p></div>
+            <h2 className="t-section">{t("s2.archiveTitle")}</h2>
             <Link href="/teacher/students" className="icon-btn" aria-label={t("shell.close")} title={t("shell.close")}><X size={18} /></Link>
           </div>
           <ul className="divide-y divide-border">
@@ -142,7 +142,7 @@ export default function StudentsView({
           </div>
 
           {students.length === 0 ? (
-            <EmptyState icon={<Users size={26} />} title={t("s2.noneInProgram")} body={t("s2.noneInProgramBody")}
+            <EmptyState icon={<Users size={26} />} title={t("s2.noneInProgram")}
               action={<>
                 <button type="button" className="btn" onClick={() => setPanel("one")}><UserPlus size={18} />{t("s2.firstStudent")}</button>
                 <button type="button" className="btn-ghost" onClick={() => setPanel("many")}><ClipboardPaste size={18} />{t("s2.pasteList")}</button>

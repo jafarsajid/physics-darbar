@@ -89,7 +89,7 @@ export default function Announcements({ lang, notices, batches, students, progra
       </section>
 
       {notices.length === 0 ? (
-        <EmptyState icon={<Megaphone size={26} />} title={t("an.none")} body={t("an.noneBody")} />
+        <EmptyState icon={<Megaphone size={26} />} title={t("an.none")} />
       ) : (
         <ul className="space-y-3">
           {notices.map((n) => (

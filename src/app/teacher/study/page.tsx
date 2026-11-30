@@ -23,7 +23,6 @@ export default async function StudyHome({ searchParams }: { searchParams: Promis
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">{t("study.title")}</h1>
-        <p className="text-sm text-muted">{t("study.sub")}</p>
       </div>
       <ContextFilter data={data} value={value} basePath="/teacher/study" lang={lang} />
       {!subject ? (

@@ -76,7 +76,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       </div>
 
       {r.kpi.answered === 0 && r.kpi.pending + r.kpi.missed === 0 ? (
-        <EmptyState icon={<BarChart3 size={26} />} title={t("rp.none")} body={t("rp.noneBody")} />
+        <EmptyState icon={<BarChart3 size={26} />} title={t("rp.none")} />
       ) : (
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

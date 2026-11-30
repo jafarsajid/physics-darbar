@@ -16,7 +16,6 @@ export default async function SyllabusPage({ searchParams }: { searchParams: Pro
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">{t("sy.title")}</h1>
-        <p className="text-sm text-muted">{t("sy.sub")}</p>
       </div>
 
       <ContextFilter data={data} value={value} basePath="/teacher/syllabus" lang={lang} />

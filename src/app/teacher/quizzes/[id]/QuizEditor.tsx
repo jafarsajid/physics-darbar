@@ -87,7 +87,7 @@ export default function QuizEditor({ lang, quizId, kind, items, bank, chapters, 
       {/* The quiz itself */}
       <section className="min-w-0 space-y-3">
         {list.length === 0 ? (
-          <EmptyState icon={<Plus size={26} />} title={t("qb.emptyQuiz")} body={t("qb.emptyQuizBody")}
+          <EmptyState icon={<Plus size={26} />} title={t("qb.emptyQuiz")}
             action={<button type="button" className="btn lg:hidden" onClick={() => setMobileAdd(true)}><Plus size={18} />{t("qb.addQuestions")}</button>} />
         ) : (
           <>
@@ -460,7 +460,6 @@ function AiTab({ lang, quizId, context, qLang, exam, chapters, standard }: {
           </div>
         )}
       </div>
-      <p className="t-small -mt-1 text-muted">{t("ai.pasteHint")}</p>
       {files.length > 0 && (
         <div className="flex flex-wrap gap-2">
           <button type="button" className="chip text-xs" onClick={() => setPrompt(t(mode === "cq" ? "cq.qExtract" : "ai.qExtract"))}>{t(mode === "cq" ? "cq.qExtract" : "ai.qExtract")}</button>
@@ -501,7 +500,6 @@ function AiTab({ lang, quizId, context, qLang, exam, chapters, standard }: {
               {picked.size === result.drafts.length ? t("ai.selectNone") : t("ai.selectAll")}
             </button>
           </div>
-          <p className="t-small text-muted">{t("ai.pickHint")}</p>
           <ul className="space-y-2">
             {result.drafts.map((d, i) => {
               const on = picked.has(i);
