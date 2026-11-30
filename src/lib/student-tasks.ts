@@ -6,7 +6,7 @@ export type Task = {
   id: string; title: string; instructions: string | null; kind: TaskKind;
   opens_at: string; due_at: string | null; max_attempts: number;
   questions: number; minutes: number | null;
-  attemptsUsed: number; best: { id: string; score: number; max: number } | null;
+  attemptsUsed: number; best: { id: string; score: number; max: number; pending: boolean } | null;
   status: "todo" | "upcoming" | "done" | "missed";
   dueInMs: number | null;
 };
@@ -18,7 +18,7 @@ export async function getMyTasks(studentId: string): Promise<Task[]> {
     supabase.from("assignments")
       .select("id, title, instructions, opens_at, due_at, max_attempts, quiz_id, quizzes(kind, time_limit_sec, quiz_questions(count))")
       .eq("kind", "quiz").order("opens_at", { ascending: false }).limit(200),
-    supabase.from("attempts").select("id, assignment_id, score, max_score, submitted_at").eq("student_id", studentId),
+    supabase.from("attempts").select("id, assignment_id, score, max_score, submitted_at, needs_grading, graded_at").eq("student_id", studentId),
   ]);
   const now = Date.now();
   return (assignments ?? []).map((a) => {
@@ -36,7 +36,7 @@ export async function getMyTasks(studentId: string): Promise<Task[]> {
       opens_at: a.opens_at, due_at: a.due_at, max_attempts: a.max_attempts,
       questions: q?.quiz_questions?.[0]?.count ?? 0, minutes: q?.time_limit_sec ? Math.round(q.time_limit_sec / 60) : null,
       attemptsUsed: mine.length,
-      best: bestRow ? { id: bestRow.id, score: Number(bestRow.score), max: Number(bestRow.max_score) } : null,
+      best: bestRow ? { id: bestRow.id, score: Number(bestRow.score), max: Number(bestRow.max_score), pending: !!bestRow.needs_grading && !bestRow.graded_at } : null,
       status, dueInMs: due !== null ? due - now : null,
     };
   });

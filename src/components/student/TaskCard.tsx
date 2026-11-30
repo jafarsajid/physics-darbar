@@ -44,7 +44,9 @@ export default function TaskCard({ task, lang, big = false }: { task: Task; lang
       <div className="flex items-center gap-2 sm:flex-none">
         {task.best && (
           <Link href={`/student/attempt/${task.best.id}`} className="btn-quiet btn-sm">
-            <Trophy size={15} className="text-accent" /><span className="num">{num(task.best.score, lang)}/{num(task.best.max, lang)}</span>
+            {task.best.pending
+              ? <><Hourglass size={15} className="text-warn" /><span>{t("ex.waitingShort")}</span></>
+              : <><Trophy size={15} className="text-accent" /><span className="num">{num(task.best.score, lang)}/{num(task.best.max, lang)}</span></>}
           </Link>
         )}
         {task.status === "missed" && <span className="t-small text-danger">{t("sh.missed")}</span>}

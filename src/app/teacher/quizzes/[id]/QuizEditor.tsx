@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useOptimistic, useState, useTransition } from "react";
-import { ArrowDown, ArrowUp, BookOpen, Check, Loader2, Paperclip, PenLine, Plus, Search, Shuffle, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, FileText, Loader2, Paperclip, Pencil, PenLine, Plus, Search, Shuffle, Sparkles, X } from "lucide-react";
 import MathText from "@/components/MathText";
 import SlideOver from "@/components/ui/SlideOver";
 import ChipSelect from "@/components/ui/ChipSelect";
@@ -10,18 +10,23 @@ import { useToast } from "@/components/ui/Toast";
 import { OPTION_LABEL, num, translator, type Key, type Lang } from "@/lib/i18n/dict";
 import { addQuestions, addRandom, removeQuizQuestion, reorderQuiz, writeQuestion } from "../actions";
 import { generateForQuiz, saveAiQuestions, type AiDraft } from "../ai-actions";
+import { addCqToQuiz, removeCqFromQuiz } from "../cq-actions";
+import { toBlocks, type Block } from "@/lib/blocks";
+import CqForm, { type CqDraft } from "./CqForm";
 
 export type EQuestion = {
   id: string; body: string; options: { key: string; text: string }[]; lang: "bn" | "en"; chapter_id: string | null;
   standard: string; draft: boolean; source: string; correct: string | null; explanation: string | null;
+  format: "mcq" | "cq"; stem_id: string | null; part: string | null; marks: number; answer: string | null;
+  stems: { id: string; body: string; image_path: string | null; image_url: string | null } | null;
 };
 type Chapter = { id: string; label: string };
-type Tab = "bank" | "ai" | "write";
+type Tab = "cq" | "bank" | "ai" | "write";
 
 const STD_KEY: Record<string, Key> = { board: "std.board", admission: "std.admission", csca: "std.csca" };
 
-export default function QuizEditor({ lang, quizId, items, bank, chapters, qLang, standard, context }: {
-  lang: Lang; quizId: string; items: EQuestion[]; bank: EQuestion[]; chapters: Chapter[];
+export default function QuizEditor({ lang, quizId, kind, items, bank, chapters, qLang, standard, context }: {
+  lang: Lang; quizId: string; kind: string; items: EQuestion[]; bank: EQuestion[]; chapters: Chapter[];
   qLang: "bn" | "en"; standard: string; context: string[];
 }) {
   const t = translator(lang);
@@ -33,13 +38,29 @@ export default function QuizEditor({ lang, quizId, items, bank, chapters, qLang,
   const [list, setList] = useOptimistic(items);
   const inQuiz = useMemo(() => new Set(list.map((q) => q.id)), [list]);
 
+  const blocks = useMemo(() => toBlocks(list), [list]);
+  const [editing, setEditing] = useState<CqDraft | null>(null);
+  const flat = (bs: Block<EQuestion>[]) => bs.flatMap((b) => (b.kind === "cq" ? b.parts : [b.q]));
   const move = (i: number, dir: -1 | 1) => {
     const j = i + dir;
-    if (j < 0 || j >= list.length) return;
-    const next = [...list];
+    if (j < 0 || j >= blocks.length) return;
+    const next = [...blocks];
     [next[i], next[j]] = [next[j], next[i]];
-    start(async () => { setList(next); await reorderQuiz(quizId, next.map((q) => q.id)); });
+    const nl = flat(next);
+    start(async () => { setList(nl); await reorderQuiz(quizId, nl.map((q) => q.id)); });
   };
+  const removeCq = (stemId: string) => {
+    start(async () => {
+      setList(list.filter((x) => x.stem_id !== stemId));
+      await removeCqFromQuiz(quizId, stemId);
+      toast(t("qb.removed"), { undoLabel: t("shell.undo"), undo: () => start(async () => { await addCqToQuiz(quizId, stemId); }) });
+    });
+  };
+  const edit = (b: Extract<Block<EQuestion>, { kind: "cq" }>) => setEditing({
+    stemId: b.key, chapter_id: b.parts[0].chapter_id ?? chapters[0]?.id ?? "", stem: b.stem?.body ?? "",
+    imageUrl: b.parts[0].stems?.image_url ?? null, standard: b.parts[0].standard,
+    parts: b.parts.map((p) => ({ id: p.id, body: p.body, marks: String(p.marks), answer: p.answer ?? "" })),
+  });
   const remove = (q: EQuestion) => {
     start(async () => {
       setList(list.filter((x) => x.id !== q.id));
@@ -55,7 +76,7 @@ export default function QuizEditor({ lang, quizId, items, bank, chapters, qLang,
   };
 
   const panel = (
-    <AddPanel lang={lang} quizId={quizId} bank={bank} inQuiz={inQuiz} onAdd={add} onRemove={remove}
+    <AddPanel lang={lang} quizId={quizId} exam={kind === "exam"} bank={bank} inQuiz={inQuiz} onAdd={add} onRemove={remove}
       chapters={chapters} qLang={qLang} standard={standard} context={context} />
   );
 
@@ -67,10 +88,16 @@ export default function QuizEditor({ lang, quizId, items, bank, chapters, qLang,
           <EmptyState icon={<Plus size={26} />} title={t("qb.emptyQuiz")} body={t("qb.emptyQuizBody")}
             action={<button type="button" className="btn lg:hidden" onClick={() => setMobileAdd(true)}><Plus size={18} />{t("qb.addQuestions")}</button>} />
         ) : (
-          <ol className="space-y-3">
-            {list.map((q, i) => <QuestionCard key={q.id} q={q} n={i + 1} lang={lang} first={i === 0} last={i === list.length - 1}
-              onUp={() => move(i, -1)} onDown={() => move(i, 1)} onRemove={() => remove(q)} />)}
-          </ol>
+          <>
+            {kind === "exam" && <ExamSummary blocks={blocks} lang={lang} />}
+            <ol className="space-y-3">
+              {blocks.map((b, i) => b.kind === "cq"
+                ? <CqCard key={b.key} b={b} n={i + 1} lang={lang} first={i === 0} last={i === blocks.length - 1}
+                    onUp={() => move(i, -1)} onDown={() => move(i, 1)} onRemove={() => removeCq(b.key)} onEdit={() => edit(b)} />
+                : <QuestionCard key={b.key} q={b.q} n={i + 1} lang={lang} first={i === 0} last={i === blocks.length - 1}
+                    onUp={() => move(i, -1)} onDown={() => move(i, 1)} onRemove={() => remove(b.q)} />)}
+            </ol>
+          </>
         )}
       </section>
 
@@ -86,12 +113,87 @@ export default function QuizEditor({ lang, quizId, items, bank, chapters, qLang,
           <Plus size={18} />{t("qb.addQuestions")}
         </button>
       )}
+      <SlideOver open={!!editing} onClose={() => setEditing(null)} title={t("cq.edit")} size="lg" closeLabel={t("shell.close")}>
+        {editing && (
+          <div className="-mx-5 -my-4">
+            <CqForm key={editing.stemId} lang={lang} quizId={quizId} chapters={chapters} qLang={qLang} standard={standard}
+              initial={editing} onDone={() => setEditing(null)} />
+          </div>
+        )}
+      </SlideOver>
       <div className="lg:hidden">
         <SlideOver open={mobileAdd} onClose={() => setMobileAdd(false)} title={t("qb.addQuestions")} size="lg" closeLabel={t("shell.close")}>
           <div className="-mx-5 -my-4 flex min-h-[60dvh] flex-col">{panel}</div>
         </SlideOver>
       </div>
     </div>
+  );
+}
+
+function ExamSummary({ blocks, lang }: { blocks: Block<EQuestion>[]; lang: Lang }) {
+  const t = translator(lang);
+  const cq = blocks.filter((b) => b.kind === "cq").length;
+  const mcq = blocks.length - cq;
+  const marks = blocks.reduce((n, b) => n + (b.kind === "cq" ? b.parts.reduce((m, p) => m + p.marks, 0) : 1), 0);
+  return (
+    <p className="t-small mb-3 flex flex-wrap gap-x-4 text-muted">
+      {cq > 0 && <span>{t("cq.cq")} <b className="num text-text">{num(cq, lang)}</b></span>}
+      {mcq > 0 && <span>{t("cq.mcq")} <b className="num text-text">{num(mcq, lang)}</b></span>}
+      <span>{t("cq.total")} <b className="num text-text">{num(marks, lang)}</b></span>
+    </p>
+  );
+}
+
+function CqCard({ b, n, lang, first, last, onUp, onDown, onRemove, onEdit }: {
+  b: Extract<Block<EQuestion>, { kind: "cq" }>; n: number; lang: Lang; first: boolean; last: boolean;
+  onUp: () => void; onDown: () => void; onRemove: () => void; onEdit: () => void;
+}) {
+  const t = translator(lang);
+  const [open, setOpen] = useState(false);
+  const total = b.parts.reduce((m, p) => m + p.marks, 0);
+  const img = b.parts[0].stems?.image_url;
+  return (
+    <li className="card anim-fade p-4">
+      <div className="flex gap-3">
+        <span className="num flex h-7 w-7 flex-none items-center justify-center rounded-full bg-accent-soft text-xs text-accent">{num(n, lang)}</span>
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+            <span className="rounded-full bg-accent-soft px-2 leading-6 text-accent"><FileText size={12} className="mr-1 inline" />{t("cq.cq")}</span>
+            <span className="num">{num(total, lang)} {t("cq.marksUnit")}</span>
+          </div>
+          {b.stem?.body && <MathText text={b.stem.body} className="leading-relaxed" />}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {img && <img src={img} alt="" className="max-h-64 rounded-lg border border-border" />}
+          <ol className="space-y-1.5">
+            {b.parts.map((p) => (
+              <li key={p.id} className="flex gap-2 text-sm">
+                <span className="font-semibold text-accent">{p.part}.</span>
+                <MathText text={p.body} className="min-w-0 flex-1" />
+                <span className="num flex-none text-xs text-muted">{num(p.marks, lang)}</span>
+              </li>
+            ))}
+          </ol>
+          {b.parts.some((p) => p.answer) && (
+            <button type="button" className="btn-quiet btn-sm -ml-2" onClick={() => setOpen(!open)} aria-expanded={open}>
+              <ChevronDown size={15} className={open ? "rotate-180" : ""} />{t("cq.answers")}
+            </button>
+          )}
+          {open && (
+            <div className="space-y-2 rounded-[var(--radius-control)] bg-surface-2 p-3 text-sm">
+              {b.parts.filter((p) => p.answer).map((p) => (
+                <div key={p.id} className="flex gap-2"><span className="font-semibold text-ok">{p.part}.</span><MathText text={p.answer!} className="min-w-0 flex-1" /></div>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="-mr-2 -mt-2 flex flex-none flex-col">
+          <button type="button" className="icon-btn" aria-label={t("common.edit")} title={t("common.edit")} onClick={onEdit}><Pencil size={16} /></button>
+          <button type="button" className="icon-btn" aria-label={t("qb.up")} title={t("qb.up")} disabled={first} onClick={onUp}><ArrowUp size={17} /></button>
+          <button type="button" className="icon-btn" aria-label={t("qb.down")} title={t("qb.down")} disabled={last} onClick={onDown}><ArrowDown size={17} /></button>
+          <button type="button" className="icon-btn hover:!text-danger" aria-label={t("common.remove")} title={t("common.remove")} onClick={onRemove}><X size={17} /></button>
+        </div>
+      </div>
+    </li>
   );
 }
 
@@ -130,16 +232,17 @@ function QuestionCard({ q, n, lang, first, last, onUp, onDown, onRemove }: {
 
 // ───────────────────────── add panel
 
-function AddPanel({ lang, quizId, bank, inQuiz, onAdd, onRemove, chapters, qLang, standard, context }: {
-  lang: Lang; quizId: string; bank: EQuestion[]; inQuiz: Set<string>; onAdd: (q: EQuestion) => void; onRemove: (q: EQuestion) => void;
+function AddPanel({ lang, quizId, exam, bank, inQuiz, onAdd, onRemove, chapters, qLang, standard, context }: {
+  lang: Lang; quizId: string; exam: boolean; bank: EQuestion[]; inQuiz: Set<string>; onAdd: (q: EQuestion) => void; onRemove: (q: EQuestion) => void;
   chapters: Chapter[]; qLang: "bn" | "en"; standard: string; context: string[];
 }) {
   const t = translator(lang);
-  const [tab, setTab] = useState<Tab>("ai");
+  const [tab, setTab] = useState<Tab>(exam ? "cq" : "ai");
   const tabs: { key: Tab; label: string; icon: typeof BookOpen }[] = [
-    { key: "ai", label: t("qb.ai"), icon: Sparkles },
+    ...(exam ? [{ key: "cq" as Tab, label: t("cq.cq"), icon: FileText }] : []),
+    { key: "ai", label: exam ? t("cq.aiMcq") : t("qb.ai"), icon: Sparkles },
     { key: "bank", label: t("qb.bank"), icon: BookOpen },
-    { key: "write", label: t("qb.write"), icon: PenLine },
+    { key: "write", label: exam ? t("cq.writeMcq") : t("qb.write"), icon: PenLine },
   ];
   return (
     <>
@@ -152,6 +255,7 @@ function AddPanel({ lang, quizId, bank, inQuiz, onAdd, onRemove, chapters, qLang
         ))}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
+        {tab === "cq" && <CqForm lang={lang} quizId={quizId} chapters={chapters} qLang={qLang} standard={standard} />}
         {tab === "bank" && <BankTab lang={lang} quizId={quizId} bank={bank} inQuiz={inQuiz} onAdd={onAdd} onRemove={onRemove} />}
         {tab === "ai" && <AiTab lang={lang} quizId={quizId} context={context} qLang={qLang} />}
         {tab === "write" && <WriteTab lang={lang} quizId={quizId} chapters={chapters} qLang={qLang} standard={standard} />}

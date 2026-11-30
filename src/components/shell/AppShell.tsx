@@ -12,7 +12,7 @@ import { SideLink, TabLink } from "./NavLink";
 import { ICONS, type IconName } from "./icons";
 import type { Lang } from "@/lib/i18n/dict";
 
-export type NavItem = { href: string; label: string; icon: IconName; soon?: boolean; exact?: boolean };
+export type NavItem = { href: string; label: string; icon: IconName; soon?: boolean; exact?: boolean; count?: number };
 export type NavSection = { title?: string; items: NavItem[] };
 export type TabItem = NavItem | { more: true; label: string };
 

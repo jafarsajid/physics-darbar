@@ -72,7 +72,7 @@ export async function buildReport(scope: ReportScope) {
 
   // ── attempts + answers
   let aq = supabase.from("attempts").select("id, student_id, assignment_id, score, max_score, started_at, submitted_at")
-    .in("student_id", ids).not("submitted_at", "is", null).order("submitted_at");
+    .in("student_id", ids).not("submitted_at", "is", null).or("needs_grading.eq.false,graded_at.not.is.null").order("submitted_at");
   if (since) aq = aq.gte("submitted_at", since);
   const [{ data: attempts }, { data: assignments }] = await Promise.all([
     aq,
@@ -84,7 +84,7 @@ export async function buildReport(scope: ReportScope) {
   for (let i = 0; i < attemptIds.length; i += 100) {
     const { data } = await supabase.from("answers").select("attempt_id, is_correct, time_ms, answered_at, questions(chapter_id, topic_id, standard)")
       .in("attempt_id", attemptIds.slice(i, i + 100));
-    for (const r of data ?? []) answers.push({ ...r, questions: Array.isArray(r.questions) ? r.questions[0] : r.questions } as Ans);
+    for (const r of data ?? []) if (r.is_correct !== null) answers.push({ ...r, questions: Array.isArray(r.questions) ? r.questions[0] : r.questions } as Ans);
   }
   const studentOfAttempt = new Map((attempts ?? []).map((a) => [a.id as string, a.student_id as string]));
 

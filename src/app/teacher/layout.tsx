@@ -12,12 +12,14 @@ import SWRegister from "@/components/push/SWRegister";
 export default async function TeacherLayout({ children }: { children: React.ReactNode }) {
   // All in parallel: one auth check (cached), catalog (exams/subjects cached on the server), counts.
   const supabase = await createClient();
-  const [me, { lang, t }, catalog, active, { data: enr }] = await Promise.all([
+  const [me, { lang, t }, catalog, active, { data: enr }, { count: toGrade }] = await Promise.all([
     requireTeacher(),
     getT(),
     getCatalog(),
     getActiveProgram(),
     supabase.from("enrollments").select("program_id, student_id"),
+    supabase.from("attempts").select("id", { count: "exact", head: true })
+      .eq("needs_grading", true).is("graded_at", null).not("submitted_at", "is", null),
   ]);
 
   const counts = new Map<string, Set<string>>();
@@ -48,6 +50,7 @@ export default async function TeacherLayout({ children }: { children: React.Reac
         { href: "/teacher/syllabus", label: t("nav.syllabusProgress"), icon: "syllabus" },
         { href: "/teacher/questions", label: t("nav.questions"), icon: "questions" },
         { href: "/teacher/quizzes", label: t("nav.qeps"), icon: "quizzes" },
+        { href: "/teacher/grade", label: t("gr.title"), icon: "grade", count: toGrade ?? 0 },
         { href: "/teacher/reports", label: t("nav.report"), icon: "reports" },
         { href: "/teacher/calendar", label: t("nav.calendar"), icon: "calendar", soon: true },
         { href: "/teacher/announcements", label: t("nav.announcements"), icon: "announcements" },

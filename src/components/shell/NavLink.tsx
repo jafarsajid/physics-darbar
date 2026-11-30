@@ -15,8 +15,8 @@ function PendingBar() {
   return pending ? <span className="nav-progress" aria-hidden /> : null;
 }
 
-export function SideLink({ href, label, icon, active, soon, soonLabel, onNavigate }: {
-  href: string; label: string; icon: IconName; active: boolean; soon?: boolean; soonLabel: string; onNavigate?: () => void;
+export function SideLink({ href, label, icon, active, soon, soonLabel, onNavigate, count = 0 }: {
+  href: string; label: string; icon: IconName; active: boolean; soon?: boolean; soonLabel: string; onNavigate?: () => void; count?: number;
 }) {
   const Icon = ICONS[icon];
   return (
@@ -25,6 +25,7 @@ export function SideLink({ href, label, icon, active, soon, soonLabel, onNavigat
         ${active ? "bg-accent-soft font-semibold text-text" : "text-muted hover:bg-surface-2 hover:text-text"}`}>
       <span className={active ? "text-accent" : ""}><Pending fallback={<Icon size={18} />} /></span>
       <span className="flex-1 truncate">{label}</span>
+      {count > 0 && <span className="num rounded-full bg-accent px-1.5 text-[11px] font-semibold leading-5 text-accent-text">{count > 99 ? "99+" : count}</span>}
       {soon && <span className="rounded-full border border-border px-1.5 text-[11px] leading-5 text-muted">{soonLabel}</span>}
       <PendingBar />
     </Link>

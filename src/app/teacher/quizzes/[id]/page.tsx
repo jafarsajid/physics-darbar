@@ -6,27 +6,37 @@ import { fmtDate, num, pick, type Key } from "@/lib/i18n/dict";
 import { getCatalog, programLabel } from "@/lib/programs";
 import { getSyllabus } from "@/lib/syllabus";
 import { EmptyState } from "@/components/ui/basics";
-import { BarChart3, ListChecks, Send } from "lucide-react";
+import { BarChart3, ClipboardCheck, ListChecks, Send } from "lucide-react";
 import QuizEditor, { type EQuestion } from "./QuizEditor";
+import { signedUrls } from "@/lib/files";
+import { toBlocks } from "@/lib/blocks";
 import QuizHeader, { CancelAssignment } from "./QuizHeader";
 
 // AI generation runs as a server action from this page and can take a while
 export const maxDuration = 120;
 
 type Recipe = { chapters?: string[]; subject_id?: string; program_id?: string | null; lang?: "bn" | "en"; standard?: string };
+type StemRow = { id: string; body: string; image_path: string | null };
 type Row = {
-  id: string; body: string; options: { key: string; text: string }[]; lang: "bn" | "en"; chapter_id: string | null;
+  id: string; body: string; options: { key: string; text: string }[] | null; lang: "bn" | "en"; chapter_id: string | null;
   standard: string; review_status: string; source_exam: string | null; source_year: number | null;
-  question_keys: { correct: string[]; explanation: string | null } | { correct: string[]; explanation: string | null }[] | null;
+  format: "mcq" | "cq"; stem_id: string | null; part: string | null; marks: number;
+  stems: StemRow | StemRow[] | null;
+  question_keys: { correct: unknown; explanation: string | null } | { correct: unknown; explanation: string | null }[] | null;
 };
-const QSEL = "id, body, options, lang, chapter_id, standard, review_status, source_exam, source_year, question_keys(correct, explanation)";
+const QSEL = "id, body, options, lang, chapter_id, standard, review_status, source_exam, source_year, format, stem_id, part, marks, stems(id, body, image_path), question_keys(correct, explanation)";
 
-function toQ(r: Row): EQuestion {
+function toQ(r: Row, urls?: Map<string, string>): EQuestion {
   const k = Array.isArray(r.question_keys) ? r.question_keys[0] : r.question_keys;
+  const st = Array.isArray(r.stems) ? r.stems[0] : r.stems;
+  const cq = r.format === "cq";
   return {
     id: r.id, body: r.body, options: r.options ?? [], lang: r.lang, chapter_id: r.chapter_id, standard: r.standard,
     draft: r.review_status !== "approved", source: [r.source_exam, r.source_year].filter(Boolean).join(" "),
-    correct: k?.correct?.[0] ?? null, explanation: k?.explanation ?? null,
+    correct: cq ? null : ((k?.correct as string[] | undefined)?.[0] ?? null), explanation: k?.explanation ?? null,
+    format: r.format ?? "mcq", stem_id: r.stem_id, part: r.part, marks: Number(r.marks ?? 1),
+    answer: cq ? (typeof k?.correct === "string" ? k.correct : "") : null,
+    stems: st ? { id: st.id, body: st.body, image_path: st.image_path, image_url: st.image_path ? urls?.get(st.image_path) ?? null : null } : null,
   };
 }
 
@@ -56,11 +66,15 @@ export default async function QuizPage({ params, searchParams }: {
       supabase.from("batches").select("id, name, program_id").eq("is_active", true).order("name"),
       supabase.from("profiles").select("id, full_name, username").eq("role", "student").eq("is_active", true).order("full_name"),
       recipe.program_id ? supabase.from("enrollments").select("student_id").eq("program_id", recipe.program_id) : Promise.resolve({ data: null }),
-      supabase.from("attempts").select("id, score, max_score, submitted_at, started_at, profiles(full_name, username)")
+      supabase.from("attempts").select("id, score, max_score, submitted_at, started_at, needs_grading, graded_at, profiles(full_name, username)")
         .eq("quiz_id", id).not("submitted_at", "is", null).order("score", { ascending: false }),
     ]);
 
-  const items = (qq ?? []).map((r) => (Array.isArray(r.questions) ? r.questions[0] : r.questions) as Row | null).filter(Boolean).map((r) => toQ(r!));
+  const rows = (qq ?? []).map((r) => (Array.isArray(r.questions) ? r.questions[0] : r.questions) as Row | null).filter(Boolean) as Row[];
+  const urls = await signedUrls("question-images", rows.map((r) => (Array.isArray(r.stems) ? r.stems[0] : r.stems)?.image_path));
+  const items = rows.map((r) => toQ(r, urls));
+  const nBlocks = toBlocks(items).length;
+  const toGrade = (attempts ?? []).filter((a) => a.needs_grading && !a.graded_at).length;
 
   const chapters = syllabus.flatMap((s) => s.chapters.map((c) => ({ ...c, subject: pick(s, "name", lang) })))
     .filter((c) => chapterIds.includes(c.id))
@@ -76,16 +90,16 @@ export default async function QuizPage({ params, searchParams }: {
   const nAssign = (assignments ?? []).length;
   const nResults = (attempts ?? []).length;
   const tabs = [
-    { key: "questions", label: t("qb.tabQuestions"), n: items.length, icon: ListChecks },
+    { key: "questions", label: t("qb.tabQuestions"), n: nBlocks, icon: ListChecks },
     { key: "given", label: t("qb.tabGiven"), n: nAssign, icon: Send },
-    { key: "results", label: t("qb.tabResults"), n: nResults, icon: BarChart3 },
+    { key: "results", label: toGrade ? `${t("qb.tabResults")} · ${t("gr.toGradeShort")} ${num(toGrade, lang)}` : t("qb.tabResults"), n: nResults, icon: BarChart3 },
   ];
 
   return (
     <div>
       <QuizHeader lang={lang} quiz={{ id, title: quiz.title, kind: quiz.kind, minutes: quiz.time_limit_sec ? Math.round(quiz.time_limit_sec / 60) : null }}
         kindLabel={t(`kind.${quiz.kind}` as Key)} context={context} chapters={chapters.map((c) => c.label)}
-        count={items.length} batches={targetBatches} students={targetStudents} />
+        count={nBlocks} batches={targetBatches} students={targetStudents} />
 
       <nav className="no-scrollbar -mx-4 mb-5 flex gap-1 overflow-x-auto border-b border-border px-4 md:mx-0 md:px-0">
         {tabs.map((tb) => (
@@ -98,7 +112,7 @@ export default async function QuizPage({ params, searchParams }: {
       </nav>
 
       {tab === "questions" && (
-        <QuizEditor lang={lang} quizId={id} items={items} bank={(bank ?? []).map((r) => toQ(r as Row))}
+        <QuizEditor lang={lang} quizId={id} kind={quiz.kind} items={items} bank={(bank ?? []).map((r) => toQ(r as unknown as Row))}
           chapters={chapters} qLang={qLang} standard={recipe.standard ?? "board"} context={[context, ...chapters.map((c) => c.label)].filter(Boolean)} />
       )}
 
@@ -132,11 +146,19 @@ export default async function QuizPage({ params, searchParams }: {
             const p = Array.isArray(a.profiles) ? a.profiles[0] : a.profiles;
             const mins = a.submitted_at ? Math.round((+new Date(a.submitted_at) - +new Date(a.started_at)) / 60000) : 0;
             const pct = a.max_score ? Math.round((Number(a.score) / Number(a.max_score)) * 100) : 0;
+            const pending = a.needs_grading && !a.graded_at;
             return (
               <li key={a.id} className="flex items-center gap-3 px-4 py-3">
                 <span className="min-w-0 flex-1">{p?.full_name} <span className="t-small text-muted">@{p?.username}</span></span>
+                {a.needs_grading && (
+                  <Link href={`/teacher/grade/${a.id}`} className={pending ? "btn btn-sm" : "btn-quiet btn-sm"}>
+                    <ClipboardCheck size={15} />{pending ? t("gr.grade") : t("gr.regrade")}
+                  </Link>
+                )}
+                {pending ? <span className="t-small text-warn">{t("gr.pending")}</span> : <>
                 <span className="num">{num(a.score ?? 0, lang)}/{num(a.max_score ?? 0, lang)}</span>
                 <span className={`num w-12 text-right text-sm ${pct >= 80 ? "text-ok" : pct >= 50 ? "text-warn" : "text-danger"}`}>{num(pct, lang)}%</span>
+                </>}
                 <span className="t-small w-14 text-right text-muted">{num(mins, lang)} {t("common.min")}</span>
               </li>
             );

@@ -20,6 +20,7 @@ export default async function QuestionBank({ searchParams }: { searchParams: Pro
   let query = supabase
     .from("questions")
     .select("id, body, options, standard, novelty, difficulty, lang, source_exam, source_year, ai_generated, review_status, topics(name_bn, name_en), question_keys(correct)")
+    .eq("format", "mcq") // CQ lives inside exams until the bank gets its CQ view
     .order("created_at", { ascending: false })
     .limit(100);
   query = query.in("chapter_id", chapterIds.length ? chapterIds : ["00000000-0000-0000-0000-000000000000"]);
