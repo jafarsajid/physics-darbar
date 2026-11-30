@@ -12,7 +12,7 @@ function suffix(examCode: string, year: number) {
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ archived?: string }> }) {
   const { archived } = await searchParams;
   const supabase = await createClient();
-  const [{ lang, t }, catalog, active, { data: batches }, { data: students }, { data: members }, { data: enrollments }] =
+  const [{ lang, t }, catalog, active, { data: batches }, { data: students }, { data: members }, { data: enrollments }, { data: batchSubjects }] =
     await Promise.all([
       getT(),
       getCatalog(),
@@ -22,6 +22,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         .eq("role", "student").order("full_name"),
       supabase.from("batch_members").select("batch_id, student_id"),
       supabase.from("enrollments").select("student_id, program_id, subject_id"),
+      supabase.from("batch_subjects").select("batch_id, subject_id"),
     ]);
 
   const subjName = (id: string) => pick(catalog.subjects.find((s) => s.id === id), "name", lang);
@@ -40,6 +41,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const allBatches: SBatch[] = (batches ?? []).filter((b) => b.is_active !== false).map((b) => ({
     id: b.id, name: b.name, program_id: b.program_id, is_private: b.is_private, schedule: b.schedule,
     count: (members ?? []).filter((m) => m.batch_id === b.id).length,
+    subject_ids: (batchSubjects ?? []).filter((x) => x.batch_id === b.id).map((x) => x.subject_id),
   }));
 
   const allStudents: SStudent[] = (students ?? []).map((s) => {

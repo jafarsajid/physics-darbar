@@ -31,7 +31,9 @@ export default function Stepper({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="t-small text-muted">{stepLabel} · <span className="text-text">{question}</span></p>
+        {question
+          ? <p className="t-small text-muted">{stepLabel} · <span className="text-text">{question}</span></p>
+          : <p className="t-section">{stepLabel}</p>}
         <StepDots total={total} current={current} />
       </div>
       <div key={current} className="anim-fade min-h-[160px]">{children}</div>

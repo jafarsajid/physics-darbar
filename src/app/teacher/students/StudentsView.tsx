@@ -20,7 +20,7 @@ import {
 } from "./actions";
 
 export type SProgram = { id: string; label: string; suffix: string; subjects: { id: string; name: string }[] };
-export type SBatch = { id: string; name: string; program_id: string | null; is_private: boolean; schedule: string | null; count: number };
+export type SBatch = { id: string; name: string; program_id: string | null; is_private: boolean; schedule: string | null; count: number; subject_ids: string[] };
 export type SStudent = {
   id: string; full_name: string; username: string; is_active: boolean; must_change_password: boolean;
   batch_ids: string[]; enrollments: { program_id: string; label: string; subject_ids: string[]; subjects: string[] }[];
@@ -300,8 +300,9 @@ function AddOnePanel({ open, onClose, lang, programs, activeProgram, batches, de
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const subj = subjects ?? program?.subjects.map((s) => s.id) ?? [];
   const bat = batch ?? defaultBatch ?? "";
+  // Nothing pre-ticked: each student takes his own subjects. Inside a batch, that batch's subjects are the default.
+  const subj = subjects ?? batches.find((b) => b.id === bat)?.subject_ids ?? [];
   const user = touchedUser ? username : suggestUsername(name, program?.suffix ?? "");
   const userOk = USERNAME_PATTERN.test(user);
 
@@ -370,8 +371,9 @@ function AddManyPanel({ open, onClose, lang, programs, activeProgram, batches, d
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const subj = subjects ?? program?.subjects.map((s) => s.id) ?? [];
   const bat = batch ?? defaultBatch ?? "";
+  // Nothing pre-ticked: each student takes his own subjects. Inside a batch, that batch's subjects are the default.
+  const subj = subjects ?? batches.find((b) => b.id === bat)?.subject_ids ?? [];
 
   const rows = useMemo(() => {
     const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -473,7 +475,7 @@ function BatchPanel({ open, onClose, lang, programs, activeProgram }: {
   const [subjects, setSubjects] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const subj = subjects ?? program?.subjects.map((s) => s.id) ?? [];
+  const subj = subjects ?? [];
 
   function close() { onClose(); setTimeout(() => { setName(""); setSchedule(""); setPriv(false); setSubjects(null); setError(null); }, 250); }
   function submit() {
