@@ -1,15 +1,23 @@
 import { NextResponse } from "next/server";
-import { unstable_cache } from "next/cache";
-import { gemini, geminiConfigured } from "@/lib/ai/gemini";
 
-// Public health check: says only whether the AI answers and which model. No key, no data.
-// Cached for 10 minutes so it can't be used to burn the free quota.
-const probe = unstable_cache(async () => {
-  if (!geminiConfigured()) return { configured: false, ok: false };
-  const r = await gemini({ system: "Reply with the single word OK.", parts: [{ text: "ping" }], json: false, timeoutMs: 30_000 });
-  return r.ok ? { configured: true, ok: true, model: r.model } : { configured: true, ok: false, error: r.error.slice(0, 200), code: r.code ?? null };
-}, ["ai-status-v1"], { revalidate: 600 });
+// Public health check: is the key set, is it valid, which Flash/Pro models it can use.
+// Lists models only (fast, no generation quota used). Never returns the key.
+export const revalidate = 600;
 
 export async function GET() {
-  return NextResponse.json({ ...(await probe()), checked: new Date().toISOString() });
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return NextResponse.json({ configured: false });
+  try {
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {
+      headers: { "x-goog-api-key": key }, signal: AbortSignal.timeout(10_000), next: { revalidate: 600 },
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) return NextResponse.json({ configured: true, valid: false, status: res.status, error: String(data?.error?.message ?? "").slice(0, 160) });
+    const models = ((data?.models ?? []) as { name: string; supportedGenerationMethods?: string[] }[])
+      .filter((m) => m.supportedGenerationMethods?.includes("generateContent") && /gemini-.*(flash|pro)/.test(m.name) && !/(image|tts|live|audio|embed)/.test(m.name))
+      .map((m) => m.name.replace("models/", ""));
+    return NextResponse.json({ configured: true, valid: true, models });
+  } catch (e) {
+    return NextResponse.json({ configured: true, valid: null, error: e instanceof Error ? e.message : "error" });
+  }
 }
