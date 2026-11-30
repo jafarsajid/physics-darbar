@@ -1,5 +1,6 @@
 "use client";
 
+import { withP } from "@/lib/program-cookie";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BookOpen, Check, CircleHelp, MoreHorizontal, Pencil, Search, Send, Timer, Trash2, X } from "lucide-react";
@@ -49,7 +50,7 @@ export default function QuizHeader({ lang, quiz, kindLabel, context, chapters, c
                 <MenuItem icon={<Pencil size={16} />} onClick={() => { close(); setEditOpen(true); }}>{t("qb.edit")}</MenuItem>
                 <MenuItem danger icon={<Trash2 size={16} />} onClick={() => {
                   close();
-                  if (confirm(t("qb.confirmDelete"))) start(async () => { await deleteQuiz(quiz.id); router.push("/teacher/quizzes"); });
+                  if (confirm(t("qb.confirmDelete"))) start(async () => { await deleteQuiz(quiz.id); router.push(withP("/teacher/quizzes")); });
                 }}>{t("qb.delete")}</MenuItem>
               </>
             )}

@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getActiveProgram, getCatalog, programLabel, programShort, subjectsForExam } from "@/lib/programs";
 import { shellLabels } from "@/lib/shell-labels";
 import SWRegister from "@/components/push/SWRegister";
+import ProgramParamKeeper from "@/components/shell/ProgramParamKeeper";
 
 export default async function TeacherLayout({ children }: { children: React.ReactNode }) {
   // All in parallel: one auth check (cached), catalog (exams/subjects cached on the server), counts.
@@ -89,6 +90,7 @@ export default async function TeacherLayout({ children }: { children: React.Reac
       switcher={<ProgramSwitcher {...switcherProps} />}
       mobileSwitcher={<ProgramSwitcher {...switcherProps} compact />}>
       <SWRegister />
+      <ProgramParamKeeper />
       {children}
     </AppShell>
   );

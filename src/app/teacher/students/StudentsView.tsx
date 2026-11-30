@@ -8,7 +8,7 @@ import {
   FolderOpen, ChevronRight, CalendarClock, BarChart3, Settings2,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { setProgramCookie } from "@/lib/program-cookie";
+import { setProgramCookie, withP } from "@/lib/program-cookie";
 import Menu, { MenuDivider, MenuItem } from "@/components/ui/Menu";
 import SlideOver from "@/components/ui/SlideOver";
 import ChipSelect from "@/components/ui/ChipSelect";
@@ -148,7 +148,7 @@ export default function StudentsView({
           {!activeProgram && programRows.filter((p) => !p.archived).length > 0 && tab === "all" && !q && (
             <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {programRows.filter((p) => !p.archived).map((p) => (
-                <button key={p.id} type="button" onClick={() => { setProgramCookie(p.id); router.refresh(); }}
+                <button key={p.id} type="button" onClick={() => { setProgramCookie(p.id); router.push(`/teacher/students?p=${p.id}`); }}
                   className="card card-hover flex items-center gap-3 p-3 text-left">
                   <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-accent-soft text-accent"><FolderOpen size={18} /></span>
                   <span className="min-w-0 flex-1">
@@ -681,7 +681,7 @@ function ProfilePanel({ student, onClose, lang, programs, batches }: {
               <input className="input num" value={confirmDel} onChange={(e) => setConfirmDel(e.target.value)} />
               <div className="flex gap-2">
                 <button type="button" className="btn-danger btn-sm" disabled={pending || confirmDel !== student.username}
-                  onClick={() => start(async () => { await deleteStudent(student.id); toast(t("s2.deleted")); onClose(); router.push("/teacher/students"); })}>
+                  onClick={() => start(async () => { await deleteStudent(student.id); toast(t("s2.deleted")); onClose(); router.push(withP("/teacher/students")); })}>
                   <Trash2 size={15} />{t("s2.delete")}
                 </button>
                 <button type="button" className="btn-quiet btn-sm" onClick={() => setConfirmDel(null)}>{t("common.cancel")}</button>

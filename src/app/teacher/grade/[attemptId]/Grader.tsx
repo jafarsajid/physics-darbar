@@ -1,5 +1,6 @@
 "use client";
 
+import { withP } from "@/lib/program-cookie";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -41,7 +42,7 @@ export default function Grader({ lang, attemptId, student, title, graded, pages,
       const r = await gradeAttempt(attemptId, parts.map((p) => ({ questionId: p.id, marks: marks[p.id] ?? (publish ? 0 : null), feedback: notes[p.id] || null })), publish);
       if ("error" in r) { toast(r.error ?? "error", { tone: "danger" }); return; }
       toast(publish ? t("gr.published") : t("gr.saved"));
-      if (publish && nextId) router.push(`/teacher/grade/${nextId}`);
+      if (publish && nextId) router.push(withP(`/teacher/grade/${nextId}`));
       else router.refresh();
     });
   }

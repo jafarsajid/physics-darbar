@@ -1,5 +1,6 @@
 "use client";
 
+import { withP } from "@/lib/program-cookie";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { translator, type Lang } from "@/lib/i18n/dict";
@@ -31,7 +32,7 @@ export function ChapterFilter({ subjects, value, allLabel }: { subjects: S[]; va
   const router = useRouter();
   return (
     <select className="input max-w-md" value={value}
-      onChange={(e) => router.push(`/teacher/questions${e.target.value ? `?chapter=${e.target.value}` : ""}`)}>
+      onChange={(e) => router.push(withP(`/teacher/questions${e.target.value ? `?chapter=${e.target.value}` : ""}`))}>
       <option value="">{allLabel}</option>
       {subjects.map((s) => (
         <optgroup key={s.id} label={s.name}>

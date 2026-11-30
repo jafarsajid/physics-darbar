@@ -1,5 +1,6 @@
 "use client";
 
+import { withP } from "@/lib/program-cookie";
 import { useRouter } from "next/navigation";
 import { translator, type Key, type Lang } from "@/lib/i18n/dict";
 
@@ -20,7 +21,7 @@ export default function ContextFilter({ data, value, basePath, lang, withChapter
   const go = (v: FilterValue) => {
     const q = new URLSearchParams();
     Object.entries(v).forEach(([k, x]) => { if (x) q.set(k, x); });
-    router.push(`${basePath}${q.size ? `?${q}` : ""}`);
+    router.push(withP(`${basePath}${q.size ? `?${q}` : ""}`));
   };
 
   const exams = data.exams.filter((e) => !value.cat || e.category === value.cat);

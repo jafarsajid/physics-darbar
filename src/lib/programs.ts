@@ -80,9 +80,10 @@ export async function getFilterData(lang: Lang) {
  * programs this user can actually see. null = "all programs".
  */
 export async function getActiveProgram() {
-  const { cookies } = await import("next/headers");
+  const { cookies, headers } = await import("next/headers");
   const { PROGRAM_COOKIE } = await import("@/lib/program-cookie");
-  const id = (await cookies()).get(PROGRAM_COOKIE)?.value;
+  // The page's own choice (?p= in this tab's URL) first, then the remembered default.
+  const id = (await headers()).get("x-pd-program") ?? (await cookies()).get(PROGRAM_COOKIE)?.value;
   const cat = await getCatalog();
   return cat.programs.find((p) => p.id === id && !p.is_archived) ?? null;
 }

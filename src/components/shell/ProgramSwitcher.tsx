@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Archive, Check, ChevronDown, Layers, Loader2, Plus } from "lucide-react";
 import Menu, { MenuDivider, MenuLabel } from "@/components/ui/Menu";
 import { setProgramCookie } from "@/lib/program-cookie";
@@ -28,12 +28,18 @@ export default function ProgramSwitcher({ programs, activeId, lang, exams, exist
   const router = useRouter();
   const [pending, start] = useTransition();
   const [wizard, setWizard] = useState(false);
-  const active = programs.find((p) => p.id === activeId) ?? null;
+  const pathname = usePathname();
+  const sp = useSearchParams();
+  // This tab's program (?p=) wins; otherwise the remembered default.
+  const urlP = sp.get("p");
+  const currentId = urlP ? (urlP === "all" ? null : urlP) : activeId;
+  const active = programs.find((p) => p.id === currentId) ?? null;
 
   const choose = (id: string | null, close: () => void) => {
     close();
-    setProgramCookie(id);
-    start(() => router.refresh());
+    setProgramCookie(id); // new tabs open with this
+    // Only this tab changes; other open tabs keep their own program.
+    start(() => router.push(`${pathname}?p=${id ?? "all"}`));
   };
 
   const trigger = compact ? (
@@ -67,7 +73,7 @@ export default function ProgramSwitcher({ programs, activeId, lang, exams, exist
                 <div key={c}>
                   <MenuLabel>{t(`cat.${c}` as Key)}</MenuLabel>
                   {list.map((p) => (
-                    <Row key={p.id} selected={p.id === activeId} onClick={() => choose(p.id, close)}
+                    <Row key={p.id} selected={p.id === currentId} onClick={() => choose(p.id, close)}
                       icon={<span className="subj-dot" style={{ background: CATEGORY_DOT[p.category] }} />}
                       label={p.label} count={num(p.count, lang)} />
                   ))}

@@ -5,6 +5,10 @@ import { SUPABASE_URL, SUPABASE_PUBLIC_KEY } from "@/lib/env";
 const PROTECTED = ["/teacher", "/student", "/change-password"];
 
 export async function middleware(request: NextRequest) {
+  // Per-tab program: ?p=<id|all> in the URL wins over the remembered default (cookie).
+  const p = request.nextUrl.searchParams.get("p");
+  if (p) request.headers.set("x-pd-program", p);
+  else request.headers.delete("x-pd-program");
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {

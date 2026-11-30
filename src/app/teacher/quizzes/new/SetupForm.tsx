@@ -1,5 +1,6 @@
 "use client";
 
+import { withP } from "@/lib/program-cookie";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Dumbbell, FileText, Target, Loader2 } from "lucide-react";
@@ -76,7 +77,7 @@ export default function SetupForm({ lang, program, exams }: {
         standard: (["board", "admission", "csca"].includes(exam!.standard) ? exam!.standard : "board") as "board",
       });
       if ("error" in r) { toast(r.error, { tone: "danger" }); return; }
-      router.push(`/teacher/quizzes/${r.id}`);
+      router.push(withP(`/teacher/quizzes/${r.id}`));
     });
   }
 

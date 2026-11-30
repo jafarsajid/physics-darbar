@@ -1,5 +1,6 @@
 "use client";
 
+import { withP } from "@/lib/program-cookie";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, CornerDownLeft } from "lucide-react";
@@ -39,7 +40,7 @@ export default function CommandPalette({ items, open, setOpen, placeholder, empt
 
   if (!open) return null;
 
-  const go = (it: PaletteItem | undefined) => { if (!it) return; setOpen(false); router.push(it.href); };
+  const go = (it: PaletteItem | undefined) => { if (!it) return; setOpen(false); router.push(withP(it.href)); };
   const groups = [...new Set(results.map((r) => r.group))];
 
   return (

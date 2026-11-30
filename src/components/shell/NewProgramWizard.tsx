@@ -58,7 +58,7 @@ export default function NewProgramWizard({ open, onClose, lang, exams, existing 
 
   function reset() { setStep(0); setCat(null); setExamCode(null); setYear(null); setMedium(null); setDone(null); setError(false); }
   function close() { onClose(); setTimeout(reset, 250); }
-  function openExisting(id: string) { setProgramCookie(id); close(); router.refresh(); }
+  function openExisting(id: string) { setProgramCookie(id); close(); router.push(`${window.location.pathname}?p=${id}`); }
 
   const canNext = [!!cat, !!examCode, !!year, !!effMedium][step] ?? false;
   function next() {
@@ -71,7 +71,8 @@ export default function NewProgramWizard({ open, onClose, lang, exams, existing 
       if (!r.ok) { setError(true); return; }
       toast(t("np.created"));
       setDone(r.id);
-      router.refresh();
+      setProgramCookie(r.id);
+      router.push(`${window.location.pathname}?p=${r.id}`);
     });
   }
 
