@@ -135,10 +135,10 @@ function AddPanel({ lang, quizId, bank, inQuiz, onAdd, onRemove, chapters, qLang
   chapters: Chapter[]; qLang: "bn" | "en"; standard: string; context: string[];
 }) {
   const t = translator(lang);
-  const [tab, setTab] = useState<Tab>("bank");
+  const [tab, setTab] = useState<Tab>("ai");
   const tabs: { key: Tab; label: string; icon: typeof BookOpen }[] = [
-    { key: "bank", label: t("qb.bank"), icon: BookOpen },
     { key: "ai", label: t("qb.ai"), icon: Sparkles },
+    { key: "bank", label: t("qb.bank"), icon: BookOpen },
     { key: "write", label: t("qb.write"), icon: PenLine },
   ];
   return (

@@ -515,6 +515,7 @@ const bn = {
   "qb.dueShort": "শেষ",
   "qb.times": "বার",
   "qb.cancel": "বাতিল",
+  "qb.missing": "এগুলো বাকি",
 
   "ai.working": "AI প্রশ্ন বানাচ্ছে… ৩০–৯০ সেকেন্ড লাগতে পারে",
   "ai.results": "AI-এর প্রশ্ন",
@@ -1042,6 +1043,7 @@ const en: Record<Key, string> = {
   "qb.dueShort": "due",
   "qb.times": "times",
   "qb.cancel": "Cancel",
+  "qb.missing": "Still needed",
 
   "ai.working": "AI is writing questions… this can take 30–90 seconds",
   "ai.results": "AI questions",

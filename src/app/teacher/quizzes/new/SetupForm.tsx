@@ -31,7 +31,7 @@ export default function SetupForm({ lang, program, exams }: {
   const toast = useToast();
   const [pending, start] = useTransition();
 
-  const [kind, setKind] = useState<Kind | null>(null);
+  const [kind, setKind] = useState<Kind | null>("quiz");
   const [cat, setCat] = useState("");
   const [examCode, setExamCode] = useState(program?.exam_code ?? "");
   const [subjectId, setSubjectId] = useState("");
@@ -55,8 +55,17 @@ export default function SetupForm({ lang, program, exams }: {
   const finalTitle = titleTouched ? title : autoTitle;
 
   const ready = kind && exam && subject && chapters.length > 0 && finalTitle.trim();
+  const [tried, setTried] = useState(false);
+  const missing = [
+    !kind && t("qb.kindQ"),
+    !exam && t("qb.exam"),
+    !subject && t("qb.subject"),
+    chapters.length === 0 && t("qb.chapters"),
+    !finalTitle.trim() && t("qb.name"),
+  ].filter(Boolean) as string[];
 
   function submit() {
+    setTried(true);
     if (!ready) return;
     start(async () => {
       const r = await createQuizDraft({
@@ -152,8 +161,9 @@ export default function SetupForm({ lang, program, exams }: {
         </div>
       </section>
 
-      <div className="flex justify-end">
-        <button type="submit" className="btn w-full sm:w-auto" disabled={!ready || pending}>
+      <div className="flex flex-col items-stretch gap-2 sm:items-end">
+        {tried && missing.length > 0 && <p className="field-error">{t("qb.missing")}: {missing.join(", ")}</p>}
+        <button type="submit" className="btn w-full sm:w-auto" disabled={pending}>
           {pending && <Loader2 size={17} className="spin" />}{t("qb.next")}
         </button>
       </div>
