@@ -635,7 +635,7 @@ const bn = {
   "rp.none": "এখনো কোনো জমা নেই",
   "rp.noneBody": "শিক্ষার্থীরা কুইজ দিলে এখানে হিসাব আসবে।",
   "rp.answers": "উত্তর",
-  "rp.few": "কম ডেটা",
+  "rp.few": "ডেটা কম",
   "rp.noData": "ডেটা নেই",
   "rp.scoreTrend": "ফলাফলের ধারা",
   "rp.byChapter": "অধ্যায়",
@@ -757,6 +757,17 @@ const bn = {
   "nd.preview": "প্রিভিউ",
   "shell.collapse": "মেনু ছোট করুন",
   "shell.expand": "মেনু বড় করুন",
+  "rp.weakChapters": "দুর্বল অধ্যায়",
+  "rp.hardQuestions": "কঠিন প্রশ্ন",
+  "rp.recentExams": "সাম্প্রতিক পরীক্ষা",
+  "rp.byExam": "পরীক্ষা ধরে গড়",
+  "rp.allRight": "সব প্রশ্নে সবাই ঠিক",
+  "rp.mostWrong": "সবচেয়ে বেশি বাছা ভুল",
+  "rp.noMistakes": "কোনো ভুল নেই",
+  "rp.skipped": "উত্তর দেয়নি",
+  "rp.mistakeList": "ভুলগুলো",
+  "rp.perQuestion": "প্রশ্ন ধরে",
+  "rp.grid": "শিক্ষার্থী × প্রশ্ন",
 } as const;
 
 export type Key = keyof typeof bn;
@@ -1380,7 +1391,7 @@ const en: Record<Key, string> = {
   "rp.none": "No submissions yet",
   "rp.noneBody": "Numbers appear once students take quizzes.",
   "rp.answers": "answers",
-  "rp.few": "few",
+  "rp.few": "Few answers",
   "rp.noData": "No data",
   "rp.scoreTrend": "Score trend",
   "rp.byChapter": "Chapters",
@@ -1502,6 +1513,17 @@ const en: Record<Key, string> = {
   "nd.preview": "Preview",
   "shell.collapse": "Collapse menu",
   "shell.expand": "Expand menu",
+  "rp.weakChapters": "Weak chapters",
+  "rp.hardQuestions": "Hardest questions",
+  "rp.recentExams": "Recent exams",
+  "rp.byExam": "Average by exam",
+  "rp.allRight": "Everyone got everything right",
+  "rp.mostWrong": "Most picked wrong",
+  "rp.noMistakes": "No mistakes",
+  "rp.skipped": "Skipped",
+  "rp.mistakeList": "Mistakes",
+  "rp.perQuestion": "Question by question",
+  "rp.grid": "Student × question",
 };
 
 export const DICT: Record<Lang, Record<Key, string>> = { bn, en };

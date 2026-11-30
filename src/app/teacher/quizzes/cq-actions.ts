@@ -22,6 +22,7 @@ const touch = (quizId: string) => {
 const Cq = z.object({
   stemId: z.string().uuid().nullable(),
   chapter_id: z.string().uuid(),
+  topic_id: z.string().uuid().nullable().optional(),
   lang: z.enum(["bn", "en"]),
   standard: z.enum(["board", "admission", "csca"]),
   stem: z.string().trim(),
@@ -102,7 +103,7 @@ export async function saveCq(quizId: string, raw: CqInput): Promise<{ ok: true; 
   for (const part of v.parts) {
     const row = {
       stem_id: stemId, part: part.label, format: "cq" as const, body: part.body, marks: part.marks,
-      chapter_id: v.chapter_id, lang: v.lang, standard: v.standard, review_status: "approved" as const, options: null,
+      chapter_id: v.chapter_id, ...(v.topic_id !== undefined ? { topic_id: v.topic_id } : {}), lang: v.lang, standard: v.standard, review_status: "approved" as const, options: null,
       ...(v.source ? { source_exam: v.source } : {}),
       ...(v.ai ? { ai_generated: true, source_note: `AI · ${v.ai}` } : {}),
     };

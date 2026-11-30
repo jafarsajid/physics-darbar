@@ -3,7 +3,7 @@ import { fmtDate, num, translator, type Key, type Lang } from "@/lib/i18n/dict";
 import { MIN_N, type Report } from "@/lib/reports";
 import TrendLine from "./TrendLine";
 import AccBars from "./AccBars";
-import { PracticeButton } from "@/app/teacher/reports/ui";
+import { MistakesList, WeakAreas } from "./ReportBlocks";
 import { pct } from "@/lib/fmt";
 
 function Tile({ icon: Icon, label, value, tone }: { icon: typeof Trophy; label: string; value: React.ReactNode; tone?: string }) {
@@ -46,20 +46,8 @@ export default function StudentReportView({ r, lang, studentId, mentor }: { r: R
           {r.chapterBars.length ? <AccBars items={r.chapterBars} fmtPct={fp} minN={MIN_N} fewLabel={t("rp.few")} lang={lang} /> : <p className="text-sm text-muted">{t("rp.noData")}</p>}
         </section>
         <section className="card p-4">
-          <h2 className="t-section mb-3">{t("rp.weakTopics")}</h2>
-          {r.topics.length === 0 ? <p className="text-sm text-muted">{t("rp.allGood")}</p> : (
-            <ul className="space-y-3">
-              {r.topics.slice(0, 6).map((tp) => (
-                <li key={tp.id} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium">{tp.name}</p>
-                    <p className="t-small text-muted">{tp.chapter} · <span className={tp.acc < 0.5 ? "text-danger" : tp.acc < 0.7 ? "text-warn" : "text-ok"}>{fp(tp.acc * 100)}</span> · {num(tp.c, lang)}/{num(tp.n, lang)}</p>
-                  </div>
-                  {mentor && <PracticeButton lang={lang} topicId={tp.id} target={{ kind: "student", id: studentId }} />}
-                </li>
-              ))}
-            </ul>
-          )}
+          <h2 className="t-section mb-3">{r.topics[0]?.kind === "chapter" ? t("rp.weakChapters") : t("rp.weakTopics")}</h2>
+          <WeakAreas rows={r.topics} lang={lang} target={mentor ? { kind: "student", id: studentId } : null} />
         </section>
       </div>
 
@@ -86,6 +74,12 @@ export default function StudentReportView({ r, lang, studentId, mentor }: { r: R
           )}
         </section>
       </div>
+      {mentor && (
+        <section className="card p-4">
+          <h2 className="t-section mb-2">{t("rp.mistakeList")}</h2>
+          <MistakesList rows={r.mistakesList} lang={lang} />
+        </section>
+      )}
       {s?.lastActive && <p className="t-small flex items-center gap-1.5 text-muted"><CalendarClock size={14} />{t("rp.cLast")}: {fmtDate(s.lastActive, lang)}</p>}
     </div>
   );

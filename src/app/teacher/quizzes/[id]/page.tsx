@@ -8,6 +8,7 @@ import { getSyllabus } from "@/lib/syllabus";
 import { EmptyState } from "@/components/ui/basics";
 import { BarChart3, ClipboardCheck, ListChecks, Send } from "lucide-react";
 import QuizEditor, { type EQuestion } from "./QuizEditor";
+import ResultsDetail from "./ResultsDetail";
 import { signedUrls } from "@/lib/files";
 import { toBlocks } from "@/lib/blocks";
 import QuizHeader, { CancelAssignment } from "./QuizHeader";
@@ -165,6 +166,11 @@ export default async function QuizPage({ params, searchParams }: {
           })}
         </ul>
       ))}
+      {tab === "results" && nResults > 0 && (
+        <ResultsDetail lang={lang}
+          questions={items.map((q) => ({ id: q.id, body: q.body, format: q.format, options: q.options, correct: q.correct, marks: q.marks, part: q.part }))}
+          attempts={(attempts ?? []).filter((a) => a.submitted_at).map((a) => ({ id: a.id, name: (Array.isArray(a.profiles) ? a.profiles[0] : a.profiles)?.full_name ?? "" }))} />
+      )}
     </div>
   );
 }

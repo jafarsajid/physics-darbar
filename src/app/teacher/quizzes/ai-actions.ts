@@ -14,6 +14,7 @@ export type AiDraft = {
   explanation: string;
   standard: "board" | "admission" | "csca";
   chapter_id: string;
+  topic_id: string | null;     // AI picks the topic, so reports can find weak topics
   difficulty: number;
   check: CheckResult;          // code re-check of the arithmetic
   flags: string[];             // automatic warnings
@@ -34,6 +35,7 @@ const Out = z.object({
     explanation: z.string().optional().default(""),
     standard: z.string().optional(),
     chapter: z.coerce.number().optional(),
+    topic: z.union([z.string(), z.number()]).nullable().optional(),
     difficulty: z.coerce.number().optional(),
     calc: z.string().nullable().optional(),
     source: z.string().nullable().optional(),
@@ -68,7 +70,7 @@ export async function generateForQuiz(quizId: string, instruction: string, files
   const chapterIds = r.chapters ?? [];
 
   const [{ data: chapters }, { data: examples }, { data: subject }] = await Promise.all([
-    supabase.from("chapters").select("id, number, name_bn, name_en, topics(position, name_bn, name_en)").in("id", chapterIds),
+    supabase.from("chapters").select("id, number, name_bn, name_en, topics(id, position, name_bn, name_en)").in("id", chapterIds),
     // Style examples from the mentor's own approved bank (no student data involved)
     supabase.from("questions").select("body, options, standard").in("chapter_id", chapterIds).eq("lang", lang)
       .eq("review_status", "approved").eq("ai_generated", false).limit(8),
@@ -80,7 +82,7 @@ export async function generateForQuiz(quizId: string, instruction: string, files
   const context = [
     `Subject: ${name(subject)}`,
     `Chapters (use the index number in "chapter"):`,
-    ...ch.map((c, i) => `  ${i + 1}. ${name(c)} — topics: ${(c.topics ?? []).sort((a, b) => a.position - b.position).map((tp) => name(tp)).join("; ")}`),
+    ...ch.map((c, i) => `  ${i + 1}. ${name(c)} — topics: ${(c.topics ?? []).sort((a, b) => a.position - b.position).map((tp, j) => `${i + 1}.${j + 1} ${name(tp)}`).join("; ")}`),
     `Default level: ${STANDARD_TEXT[std][lang]}`,
     `Quiz kind: ${quiz.kind}`,
     examples?.length ? `Examples of the mentor's own style:\n${examples.map((e, i) => `${i + 1}) ${e.body}`).join("\n")}` : "",
@@ -96,8 +98,8 @@ export async function generateForQuiz(quizId: string, instruction: string, files
     `For a numerical answer, give "calc": a plain arithmetic expression that evaluates to the correct option's number, using + - * / ^ ( ) sqrt sin cos tan (degrees) pi, numbers only, no units, no variables. Otherwise "calc": null.`,
     `Attached images/PDFs may be screenshots of questions, a type list or notes. If the mentor asks to take/copy/extract the questions from them, transcribe each question and its options faithfully (fix only obvious scan errors, keep the original numbers), work out the correct answer yourself and write the explanation. If he asks for questions "like these", write new ones of the same type with different numbers and contexts.`,
     `"source": only for a transcribed question whose exam/board/year is printed in the image (e.g. "ঢাকা বোর্ড ২০২৩", "BUET 2022"); otherwise null. Never guess a source.`,
-    `"standard" is one of "board", "admission", "csca". "difficulty" is 1–5.`,
-    `Return only JSON: {"questions":[{"body":"","options":["","","",""],"correct":"a|b|c|d","explanation":"","standard":"","chapter":1,"difficulty":3,"calc":null,"source":null}]}`,
+    `"standard" is one of "board", "admission", "csca". "difficulty" is 1–5. "topic" is the topic number from the context it tests most, like "1.2".`,
+    `Return only JSON: {"questions":[{"body":"","options":["","","",""],"correct":"a|b|c|d","explanation":"","standard":"","chapter":1,"topic":"1.2","difficulty":3,"calc":null,"source":null}]}`,
   ].join("\n");
 
   const parts: GeminiPart[] = [
@@ -125,11 +127,14 @@ export async function generateForQuiz(quizId: string, instruction: string, files
     if (!["a", "b", "c", "d"].includes(key)) flags.push("BAD_KEY");
     const check = checkAnswer(q.calc ?? null, options["abcd".indexOf(correct)] ?? "");
     if (check === "mismatch") flags.push("CALC_MISMATCH");
-    const idx = Math.round(Number(q.chapter ?? 1)) - 1;
+    const tparts = String(q.topic ?? "").split(".").map((x) => Number(x));
+    const idx = tparts.length === 2 && tparts[0] ? tparts[0] - 1 : Math.round(Number(q.chapter ?? 1)) - 1;
+    const chTopics = [...(ch[idx]?.topics ?? [])].sort((a, b) => a.position - b.position);
+    const topic_id = tparts.length === 2 ? chTopics[tparts[1] - 1]?.id ?? null : null;
     const standard = (["board", "admission", "csca"].includes(String(q.standard)) ? q.standard : std) as AiDraft["standard"];
     return {
       body: q.body.trim(), options, correct, explanation: (q.explanation ?? "").trim(), standard,
-      chapter_id: ch[idx]?.id ?? ch[0]?.id ?? chapterIds[0], difficulty: Math.min(5, Math.max(1, Math.round(Number(q.difficulty ?? 3)))),
+      chapter_id: ch[idx]?.id ?? ch[0]?.id ?? chapterIds[0], topic_id, difficulty: Math.min(5, Math.max(1, Math.round(Number(q.difficulty ?? 3)))),
       check, flags, source: (q.source ?? "").trim().slice(0, 80),
     };
   }).filter((d) => d.body && d.options.length === 4 && d.chapter_id);
@@ -140,7 +145,7 @@ export async function generateForQuiz(quizId: string, instruction: string, files
 const Save = z.array(z.object({
   body: z.string().trim().min(1), options: z.array(z.string().trim().min(1)).length(4),
   correct: z.enum(["a", "b", "c", "d"]), explanation: z.string(), standard: z.enum(["board", "admission", "csca"]),
-  chapter_id: z.string().uuid(), difficulty: z.number().int().min(1).max(5), flags: z.array(z.string()),
+  chapter_id: z.string().uuid(), topic_id: z.string().uuid().nullable().optional(), difficulty: z.number().int().min(1).max(5), flags: z.array(z.string()),
   source: z.string().max(80).optional().default(""),
 })).min(1).max(120);
 
@@ -154,7 +159,7 @@ export async function saveAiQuestions(quizId: string, drafts: z.input<typeof Sav
   const lang = ((quiz?.recipe ?? {}) as Recipe).lang ?? "bn";
 
   const { data: rows, error } = await supabase.from("questions").insert(p.data.map((d) => ({
-    body: d.body, format: "mcq", lang, chapter_id: d.chapter_id, standard: d.standard, difficulty: d.difficulty,
+    body: d.body, format: "mcq", lang, chapter_id: d.chapter_id, topic_id: d.topic_id ?? null, standard: d.standard, difficulty: d.difficulty,
     options: (["a", "b", "c", "d"] as const).map((key, i) => ({ key, text: d.options[i] })),
     ai_generated: true, ai_flags: d.flags.length ? d.flags : null, source_note: `AI · ${model}`,
     source_exam: d.source || null,

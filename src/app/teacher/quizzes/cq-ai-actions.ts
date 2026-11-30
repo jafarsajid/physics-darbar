@@ -17,6 +17,7 @@ export type CqAiDraft = {
   parts: { body: string; marks: number; answer: string; check: CheckResult }[];
   standard: "board" | "admission" | "csca";
   chapter_id: string;
+  topic_id: string | null;
   source: string;
   figure: boolean;              // the stem needs a picture the AI can't draw
   flags: string[];
@@ -40,6 +41,7 @@ const Out = z.object({
     }).passthrough()).min(1).max(40),
     standard: z.string().optional(),
     chapter: z.coerce.number().optional(),
+    topic: z.union([z.string(), z.number()]).nullable().optional(),
     source: z.string().nullable().optional(),
     figure: z.boolean().optional(),
   }).passthrough()).max(40),
@@ -67,7 +69,7 @@ export async function generateCqForQuiz(quizId: string, instruction: string, fil
   const chapterIds = r.chapters ?? [];
 
   const [{ data: chapters }, { data: examples }, { data: subject }] = await Promise.all([
-    supabase.from("chapters").select("id, number, name_bn, name_en, topics(position, name_bn, name_en)").in("id", chapterIds),
+    supabase.from("chapters").select("id, number, name_bn, name_en, topics(id, position, name_bn, name_en)").in("id", chapterIds),
     // The mentor's own CQ stems as style examples (no student data)
     supabase.from("stems").select("body").in("chapter_id", chapterIds).eq("lang", lang).limit(4),
     r.subject_id ? supabase.from("subjects").select("name_bn, name_en").eq("id", r.subject_id).single() : Promise.resolve({ data: null }),
@@ -78,7 +80,7 @@ export async function generateCqForQuiz(quizId: string, instruction: string, fil
   const context = [
     `Subject: ${name(subject)}`,
     `Chapters (use the index number in "chapter"):`,
-    ...ch.map((c, i) => `  ${i + 1}. ${name(c)} — topics: ${(c.topics ?? []).sort((a, b) => a.position - b.position).map((tp) => name(tp)).join("; ")}`),
+    ...ch.map((c, i) => `  ${i + 1}. ${name(c)} — topics: ${(c.topics ?? []).sort((a, b) => a.position - b.position).map((tp, j) => `${i + 1}.${j + 1} ${name(tp)}`).join("; ")}`),
     `Default level: ${STANDARD_TEXT[std]}`,
     examples?.length ? `Stems the mentor wrote before (style only):\n${examples.map((e, i) => `${i + 1}) ${e.body}`).join("\n")}` : "",
   ].filter(Boolean).join("\n");
@@ -96,8 +98,8 @@ export async function generateCqForQuiz(quizId: string, instruction: string, fil
     `If the stem needs a diagram or graph that text cannot carry, describe what it shows in one bracketed line and set "figure": true.`,
     `Attached images may be screenshots of CQs. If the mentor asks to take/copy/extract them, transcribe each stem and every part faithfully (keep the original numbers and part order), then write the answers yourself. If he asks for questions "like these", write new CQs of the same type with different numbers and situations.`,
     `Never claim a question is from a real board or university paper and never write a board name or year, except "source" for a transcribed CQ whose board/year is printed in the image (e.g. "ঢাকা বোর্ড ২০২৩"); otherwise null.`,
-    `"standard" is one of "board", "admission", "csca".`,
-    `Return only JSON: {"cqs":[{"stem":"","parts":[{"body":"","marks":1,"answer":"","calc":null,"final":null}],"standard":"board","chapter":1,"source":null,"figure":false}]}`,
+    `"standard" is one of "board", "admission", "csca". "topic": the topic number from the context the CQ is mainly about, like "1.2".`,
+    `Return only JSON: {"cqs":[{"stem":"","parts":[{"body":"","marks":1,"answer":"","calc":null,"final":null}],"standard":"board","chapter":1,"topic":"1.2","source":null,"figure":false}]}`,
   ].join("\n");
 
   const parts: GeminiPart[] = [
@@ -115,7 +117,10 @@ export async function generateCqForQuiz(quizId: string, instruction: string, fil
   }
 
   const drafts: CqAiDraft[] = parsed.cqs.map((c) => {
-    const idx = Math.round(Number(c.chapter ?? 1)) - 1;
+    const tparts = String(c.topic ?? "").split(".").map((x) => Number(x));
+    const idx = tparts.length === 2 && tparts[0] ? tparts[0] - 1 : Math.round(Number(c.chapter ?? 1)) - 1;
+    const chTopics = [...(ch[idx]?.topics ?? [])].sort((a, b) => a.position - b.position);
+    const topic_id = tparts.length === 2 ? chTopics[tparts[1] - 1]?.id ?? null : null;
     const ps = c.parts.map((p) => {
       const check: CheckResult = p.calc && p.final ? checkAnswer(p.calc, p.final) : "unchecked";
       return { body: p.body.trim(), marks: Math.max(0, Number(p.marks ?? 1)) || 1, answer: (p.answer ?? "").trim(), check };
@@ -126,7 +131,7 @@ export async function generateCqForQuiz(quizId: string, instruction: string, fil
     return {
       stem: c.stem.trim(), parts: ps,
       standard: (["board", "admission", "csca"].includes(String(c.standard)) ? c.standard : std) as CqAiDraft["standard"],
-      chapter_id: ch[idx]?.id ?? ch[0]?.id ?? chapterIds[0],
+      chapter_id: ch[idx]?.id ?? ch[0]?.id ?? chapterIds[0], topic_id,
       source: (c.source ?? "").trim().slice(0, 80), figure: !!c.figure, flags,
     };
   }).filter((d) => (d.stem || d.parts.length) && d.chapter_id);

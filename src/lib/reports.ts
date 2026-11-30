@@ -32,7 +32,12 @@ export type StudentRow = {
   assigned: number; submitted: number; pending: number; missed: number;
   weakest: { label: string; acc: number } | null;
 };
-export type TopicRow = { id: string; name: string; chapter: string; c: number; n: number; acc: number; weakStudents: number };
+export type TopicRow = { id: string; name: string; chapter: string; c: number; n: number; acc: number; weakStudents: number; few: boolean; kind: "topic" | "chapter" };
+export type QuestionStat = {
+  id: string; body: string; chapter: string; c: number; n: number; acc: number;
+  correct: string | null; topWrong: { text: string; count: number } | null;
+};
+export type Mistake = { qid: string; body: string; chosen: string | null; correct: string | null; at: string; chapter: string };
 export type ChapterCol = { id: string; label: string; short: string };
 
 function weekStart(d: Date) {
@@ -71,7 +76,7 @@ export async function buildReport(scope: ReportScope) {
   if (!ids.length) return empty(syllabus, scope);
 
   // ── attempts + answers
-  let aq = supabase.from("attempts").select("id, student_id, assignment_id, score, max_score, started_at, submitted_at")
+  let aq = supabase.from("attempts").select("id, student_id, assignment_id, quiz_id, score, max_score, started_at, submitted_at, quizzes(title)")
     .in("student_id", ids).not("submitted_at", "is", null).or("needs_grading.eq.false,graded_at.not.is.null").order("submitted_at");
   if (since) aq = aq.gte("submitted_at", since);
   const [{ data: attempts }, { data: assignments }] = await Promise.all([
@@ -79,10 +84,10 @@ export async function buildReport(scope: ReportScope) {
     supabase.from("assignments").select("id, opens_at, due_at, target_batch_id, target_student_id").eq("kind", "quiz"),
   ]);
   const attemptIds = (attempts ?? []).map((a) => a.id as string);
-  type Ans = { attempt_id: string; is_correct: boolean | null; time_ms: number | null; answered_at: string; questions: { chapter_id: string | null; topic_id: string | null; standard: string } | null };
+  type Ans = { attempt_id: string; question_id: string; chosen: string[] | null; is_correct: boolean | null; time_ms: number | null; answered_at: string; questions: { chapter_id: string | null; topic_id: string | null; standard: string } | null };
   const answers: Ans[] = [];
   for (let i = 0; i < attemptIds.length; i += 100) {
-    const { data } = await supabase.from("answers").select("attempt_id, is_correct, time_ms, answered_at, questions(chapter_id, topic_id, standard)")
+    const { data } = await supabase.from("answers").select("attempt_id, question_id, chosen, is_correct, time_ms, answered_at, questions(chapter_id, topic_id, standard)")
       .in("attempt_id", attemptIds.slice(i, i + 100));
     for (const r of data ?? []) if (r.is_correct !== null) answers.push({ ...r, questions: Array.isArray(r.questions) ? r.questions[0] : r.questions } as Ans);
   }
@@ -102,6 +107,8 @@ export async function buildReport(scope: ReportScope) {
   const byStandard = new Map<string, Acc>();
   const byWeek = new Map<string, Acc>();
   const lastActive = new Map<string, string>();
+  const byQuestion = new Map<string, Acc & { wrong: Map<string, number> }>();
+  const wrongList: Ans[] = [];
   let total: Acc = { c: 0, n: 0 }, rushed = 0, concept = 0;
 
   for (const a of answers) {
@@ -111,6 +118,12 @@ export async function buildReport(scope: ReportScope) {
     total = { c: total.c + (ok ? 1 : 0), n: total.n + 1 };
     if (!ok) { if ((a.time_ms ?? 0) > 0 && (a.time_ms ?? 0) < RUSH_MS) rushed++; else concept++; }
     if (a.questions?.standard) add(byStandard, a.questions.standard, ok);
+    const qs = byQuestion.get(a.question_id) ?? { c: 0, n: 0, wrong: new Map<string, number>() };
+    qs.n++; if (ok) qs.c++;
+    const pickd = a.chosen?.[0];
+    if (!ok && pickd) qs.wrong.set(pickd, (qs.wrong.get(pickd) ?? 0) + 1);
+    byQuestion.set(a.question_id, qs);
+    if (!ok) wrongList.push(a);
     add(byWeek, weekStart(new Date(a.answered_at)), ok);
     if (ch) {
       if (!byStudentChapter.has(sid)) byStudentChapter.set(sid, new Map());
@@ -168,7 +181,7 @@ export async function buildReport(scope: ReportScope) {
   const chapters: ChapterCol[] = [...byChapter.keys()]
     .map((id) => ({ id, info: chapterInfo.get(id)! })).filter((x) => x.info)
     .sort((a, b) => a.info.number - b.info.number)
-    .map(({ id, info }) => ({ id, label: `${info.number}. ${info.name}`, short: String(info.number) }));
+    .map(({ id, info }) => ({ id, label: `${info.number}. ${info.name}`, short: `${info.number}. ${info.name.length > 14 ? `${info.name.slice(0, 13)}…` : info.name}` }));
   const heat: Record<string, Record<string, Acc>> = {};
   for (const s of students) {
     heat[s.id] = {};
@@ -176,13 +189,51 @@ export async function buildReport(scope: ReportScope) {
     for (const c of chapters) { const v = m?.get(c.id); if (v) heat[s.id][c.id] = v; }
   }
 
-  // ── topics, weakest first (only with enough answers)
-  const topics: TopicRow[] = [...byTopic.entries()].filter(([, v]) => v.n >= MIN_N).map(([id, v]) => {
+  // ── weak areas: topics (any amount of data, flagged when thin); chapters when questions carry no topic
+  let topics: TopicRow[] = [...byTopic.entries()].map(([id, v]) => {
     const info = topicInfo.get(id); const ch = info && chapterInfo.get(info.chapterId);
     let weakStudents = 0;
     byStudentTopic.forEach((m) => { const x = m.get(id); if (x && x.n >= 3 && x.c / x.n < WEAK) weakStudents++; });
-    return { id, name: info?.name ?? "?", chapter: ch ? `${ch.number}. ${ch.name}` : "", c: v.c, n: v.n, acc: v.c / v.n, weakStudents };
-  }).sort((a, b) => a.acc - b.acc);
+    return { id, name: info?.name ?? "?", chapter: ch ? `${ch.number}. ${ch.name}` : "", c: v.c, n: v.n, acc: v.c / v.n, weakStudents, few: v.n < MIN_N, kind: "topic" as const };
+  });
+  const topicCovered = [...byTopic.values()].reduce((x, v) => x + v.n, 0);
+  if (topicCovered < total.n / 2) {
+    // Most answers have no topic: fall back to chapters so the mentor still sees where it went wrong
+    topics = [...byChapter.entries()].map(([id, v]) => {
+      const ch = chapterInfo.get(id);
+      return { id, name: ch ? `${ch.number}. ${ch.name}` : "?", chapter: ch?.subject ?? "", c: v.c, n: v.n, acc: v.c / v.n, weakStudents: 0, few: v.n < MIN_N, kind: "chapter" as const };
+    });
+  }
+  topics.sort((a, b) => a.acc - b.acc || b.n - a.n);
+
+  // ── question by question: hardest first, with the wrong option most picked
+  const qids = [...byQuestion.keys()];
+  const qInfo = new Map<string, { body: string; options: { key: string; text: string }[]; chapter_id: string | null; correct: string[] }>();
+  for (let i = 0; i < qids.length && i < 600; i += 150) {
+    const { data } = await supabase.from("questions").select("id, body, options, chapter_id, question_keys(correct)").in("id", qids.slice(i, i + 150));
+    for (const q of data ?? []) {
+      const k = Array.isArray(q.question_keys) ? q.question_keys[0] : q.question_keys;
+      qInfo.set(q.id, { body: q.body, options: q.options ?? [], chapter_id: q.chapter_id, correct: Array.isArray(k?.correct) ? (k!.correct as string[]) : [] });
+    }
+  }
+  const optText = (qid: string, key: string | null | undefined) => {
+    if (!key) return null;
+    const o = qInfo.get(qid)?.options.find((x) => x.key === key);
+    return o ? `${key.toUpperCase()}. ${o.text}` : key;
+  };
+  const chLabel = (id: string | null | undefined) => { const c = id ? chapterInfo.get(id) : null; return c ? `${c.number}. ${c.name}` : ""; };
+  const questions: QuestionStat[] = [...byQuestion.entries()].filter(([id]) => qInfo.has(id)).map(([id, v]) => {
+    const top = [...v.wrong.entries()].sort((a, b) => b[1] - a[1])[0];
+    const q = qInfo.get(id)!;
+    return {
+      id, body: q.body, chapter: chLabel(q.chapter_id), c: v.c, n: v.n, acc: v.c / v.n,
+      correct: optText(id, q.correct[0]), topWrong: top ? { text: optText(id, top[0]) ?? top[0], count: top[1] } : null,
+    };
+  }).sort((a, b) => a.acc - b.acc || b.n - a.n);
+  const mistakesList: Mistake[] = wrongList.filter((a) => qInfo.has(a.question_id)).sort((a, b) => b.answered_at.localeCompare(a.answered_at)).slice(0, 30).map((a) => ({
+    qid: a.question_id, body: qInfo.get(a.question_id)!.body, chosen: optText(a.question_id, a.chosen?.[0]),
+    correct: optText(a.question_id, qInfo.get(a.question_id)!.correct[0]), at: a.answered_at, chapter: chLabel(a.questions?.chapter_id),
+  }));
 
   const weeks = [...byWeek.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-12).map(([week, v]) => ({ week, acc: v.c / v.n, n: v.n }));
   const chapterBars = chapters.map((c) => ({ ...c, ...byChapter.get(c.id)! }));
@@ -190,10 +241,21 @@ export async function buildReport(scope: ReportScope) {
     at: a.submitted_at as string, pct: Number(a.max_score) ? (Number(a.score) / Number(a.max_score)) * 100 : 0, student: a.student_id as string,
   }));
 
+  // ── exams in scope, newest first
+  const examMap = new Map<string, { id: string; title: string; n: number; sum: number; last: string }>();
+  for (const a of attempts ?? []) {
+    const q = Array.isArray(a.quizzes) ? a.quizzes[0] : a.quizzes;
+    const e = examMap.get(a.quiz_id) ?? { id: a.quiz_id as string, title: (q as { title?: string } | null)?.title ?? "", n: 0, sum: 0, last: a.submitted_at as string };
+    e.n++; e.sum += Number(a.max_score) ? (Number(a.score) / Number(a.max_score)) * 100 : 0;
+    if (a.submitted_at > e.last) e.last = a.submitted_at as string;
+    examMap.set(a.quiz_id, e);
+  }
+  const exams = [...examMap.values()].sort((a, b) => b.last.localeCompare(a.last)).slice(0, 10).map((e) => ({ id: e.id, title: e.title, n: e.n, avg: e.sum / e.n, last: e.last }));
+
   const active = students.filter((s) => s.attempts > 0).length;
   const assigned = students.reduce((x, s) => x + s.assigned, 0), submitted = students.reduce((x, s) => x + s.submitted, 0);
   return {
-    students, chapters, heat, topics, weeks, chapterBars, attemptsSeries, subjects, subjectId,
+    students, chapters, heat, topics, weeks, chapterBars, attemptsSeries, subjects, subjectId, questions, mistakesList, exams,
     standards: Object.fromEntries([...byStandard.entries()]) as Record<string, Acc>,
     mistakes: { rushed, concept },
     kpi: {
@@ -211,6 +273,8 @@ function empty(syllabus: Awaited<ReturnType<typeof getSyllabus>>, scope: ReportS
     students: [] as StudentRow[], chapters: [] as ChapterCol[], heat: {} as Record<string, Record<string, Acc>>, topics: [] as TopicRow[],
     weeks: [] as { week: string; acc: number; n: number }[], chapterBars: [] as (ChapterCol & Acc)[],
     attemptsSeries: [] as { at: string; pct: number; student: string }[], subjects: [] as { id: string; name: string }[], subjectId: null as string | null,
+    questions: [] as QuestionStat[], mistakesList: [] as Mistake[],
+    exams: [] as { id: string; title: string; n: number; avg: number; last: string }[],
     standards: {} as Record<string, Acc>, mistakes: { rushed: 0, concept: 0 },
     kpi: { students: 0, active: 0, avgPct: null as number | null, completion: null as number | null, answered: 0, accuracy: null as number | null, pending: 0, missed: 0 },
   };

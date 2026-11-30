@@ -8,7 +8,8 @@ import { buildReport, MIN_N } from "@/lib/reports";
 import { EmptyState, Meta, PageHeader } from "@/components/ui/basics";
 import Heatmap from "@/components/charts/Heatmap";
 import TrendLine from "@/components/charts/TrendLine";
-import { PracticeButton, StudentTable } from "./ui";
+import { StudentTable } from "./ui";
+import { HardQuestions, RecentExams, WeakAreas } from "@/components/charts/ReportBlocks";
 import { pct } from "@/lib/fmt";
 
 type SP = { batch?: string; days?: string; subject?: string };
@@ -52,6 +53,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const attention = r.students.map((s) => ({
     s,
     reasons: [
+      s.avgPct !== null && s.avgPct < 50 && { icon: TrendingDown, text: `${t("rp.kAvg")} ${pct(s.avgPct, lang)}`, tone: "danger" as const },
       s.missed > 0 && { icon: TriangleAlert, text: `${num(s.missed, lang)}${t("rp.missedN")}`, tone: "danger" as const },
       s.pending >= 2 && { icon: Clock3, text: `${num(s.pending, lang)}${t("rp.pendingN")}`, tone: "warn" as const },
       s.trend !== null && s.trend <= -10 && { icon: TrendingDown, text: t("rp.falling"), tone: "danger" as const },
@@ -104,24 +106,19 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             </section>
 
             <section className="card p-4">
-              <h2 className="t-section mb-3">{t("rp.weakTopics")}</h2>
-              {r.topics.filter((x) => x.acc < 0.7).length === 0 ? <p className="text-sm text-muted">{t("rp.allGood")}</p> : (
-                <ul className="space-y-3">
-                  {r.topics.filter((x) => x.acc < 0.7).slice(0, 6).map((tp) => (
-                    <li key={tp.id} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium">{tp.name}</p>
-                        <p className="t-small flex flex-wrap gap-x-3 text-muted">
-                          <span>{tp.chapter}</span>
-                          <span className={tp.acc < 0.5 ? "text-danger" : "text-warn"}>{fp(tp.acc * 100)}</span>
-                          {tp.weakStudents > 0 && <Meta icon={Users}>{num(tp.weakStudents, lang)}{t("rp.weakStudentsN")}</Meta>}
-                        </p>
-                      </div>
-                      {target && <PracticeButton lang={lang} topicId={tp.id} target={target} />}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <h2 className="t-section mb-3">{r.topics[0]?.kind === "chapter" ? t("rp.weakChapters") : t("rp.weakTopics")}</h2>
+              <WeakAreas rows={r.topics} lang={lang} target={target} />
+            </section>
+          </div>
+
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className="card p-4">
+              <h2 className="t-section mb-2">{t("rp.hardQuestions")}</h2>
+              <HardQuestions rows={r.questions} lang={lang} />
+            </section>
+            <section className="card p-4">
+              <h2 className="t-section mb-2">{t("rp.recentExams")}</h2>
+              <RecentExams rows={r.exams} lang={lang} />
             </section>
           </div>
 
@@ -134,8 +131,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           )}
 
           <section className="card p-4">
-            <h2 className="t-section mb-2">{t("rp.trend")}</h2>
-            <TrendLine points={r.weeks.map((w) => ({ label: weekLabel(w.week, lang), value: w.acc * 100, sub: `${num(w.n, lang)} ${t("rp.answers")}` }))} empty={t("rp.noData")} lang={lang} />
+            <h2 className="t-section mb-2">{r.weeks.length >= 3 ? t("rp.trend") : t("rp.byExam")}</h2>
+            <TrendLine points={r.weeks.length >= 3
+              ? r.weeks.map((w) => ({ label: weekLabel(w.week, lang), value: w.acc * 100, sub: `${num(w.n, lang)} ${t("rp.answers")}` }))
+              : [...r.exams].reverse().map((e) => ({ label: e.title.length > 14 ? `${e.title.slice(0, 13)}…` : e.title, value: e.avg, sub: `${num(e.n, lang)}` }))}
+              empty={t("rp.noData")} lang={lang} />
           </section>
 
           <section className="card p-2 sm:p-4">

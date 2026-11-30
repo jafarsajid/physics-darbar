@@ -413,7 +413,7 @@ function AiTab({ lang, quizId, context, qLang, exam, chapters, standard }: {
     const chosen = result.drafts.filter((_, i) => picked.has(i));
     if (!chosen.length) return;
     startSave(async () => {
-      const r = await saveAiQuestions(quizId, chosen.map((d) => ({ body: d.body, options: d.options, correct: d.correct, explanation: d.explanation, standard: d.standard, chapter_id: d.chapter_id, difficulty: d.difficulty, flags: d.flags, source: d.source })), result.model);
+      const r = await saveAiQuestions(quizId, chosen.map((d) => ({ body: d.body, options: d.options, correct: d.correct, explanation: d.explanation, standard: d.standard, chapter_id: d.chapter_id, topic_id: d.topic_id, difficulty: d.difficulty, flags: d.flags, source: d.source })), result.model);
       if (!r.ok) { toast(r.error, { tone: "danger" }); return; }
       toast(`${num(r.added, lang)}${t("ai.added")}`);
       const left = result.drafts.filter((_, i) => !picked.has(i));
@@ -573,7 +573,7 @@ function CqDrafts({ lang, quizId, qLang, chapters, standard, drafts, model, onLe
       let n = 0;
       for (const d of list) {
         const r = await saveCq(quizId, {
-          stemId: null, chapter_id: d.chapter_id, lang: qLang, standard: d.standard, stem: d.stem, image: null, removeImage: true,
+          stemId: null, chapter_id: d.chapter_id, topic_id: d.topic_id, lang: qLang, standard: d.standard, stem: d.stem, image: null, removeImage: true,
           parts: d.parts.map((p, i) => ({ id: null, label: partLabel(i, qLang), body: p.body, marks: p.marks, answer: p.answer })),
           source: d.source, ai: model,
         });
