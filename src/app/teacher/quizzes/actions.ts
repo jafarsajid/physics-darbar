@@ -5,6 +5,8 @@ import { z } from "zod";
 import { requireTeacher } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { sendPush } from "@/lib/push";
+import { buildItem, newSeed, type Item } from "@/lib/qgen/build";
+import { CONSTANTS } from "@/lib/qgen/constants";
 
 /**
  * Quiz builder (UX_SPEC §3.9, revised 30 Nov):
@@ -107,7 +109,7 @@ export async function addQuestions(quizId: string, ids: string[], approve = fals
 }
 
 /** "Add N at random" from approved questions of the quiz's chapters that aren't in it yet. Any N. */
-export async function addRandom(quizId: string, n: number, standard: string | null) {
+export async function addRandom(quizId: string, n: number, standard: string | null, topicIds: string[] | null = null) {
   await requireTeacher();
   const count = Math.max(0, Math.floor(n));
   if (!count) return { added: 0, available: 0 };
@@ -118,6 +120,7 @@ export async function addRandom(quizId: string, n: number, standard: string | nu
   let query = supabase.from("questions").select("id").in("chapter_id", r.chapters)
     .eq("lang", r.lang ?? "bn").eq("format", "mcq").eq("review_status", "approved");
   if (standard && (STANDARDS as readonly string[]).includes(standard)) query = query.eq("standard", standard);
+  if (topicIds?.length) query = query.in("topic_id", topicIds);
   const [{ data: pool }, { data: existing }] = await Promise.all([
     query, supabase.from("quiz_questions").select("question_id").eq("quiz_id", quizId),
   ]);
@@ -246,4 +249,53 @@ export async function deleteAssignment(id: string, quizId: string) {
   const supabase = await createClient();
   await supabase.from("assignments").delete().eq("id", id);
   touch(quizId);
+}
+
+/**
+ * Fresh questions from the question engine: each one is built with new numbers, saved to the bank
+ * (tagged "engine:<item>") and added to this quiz. Spread evenly over the chosen topics.
+ */
+export async function addFromEngine(quizId: string, n: number, topicIds: string[] | null) {
+  await requireTeacher();
+  const count = Math.max(0, Math.min(100, Math.floor(n)));
+  if (!count) return { added: 0, available: 0 };
+  const supabase = await createClient();
+  const { data: quiz } = await supabase.from("quizzes").select("recipe").eq("id", quizId).single();
+  const r = (quiz?.recipe ?? {}) as { chapters?: string[]; lang?: string };
+  if (!r.chapters?.length) return { added: 0, available: 0 };
+  let tq = supabase.from("topics").select("id, chapter_id").in("chapter_id", r.chapters);
+  if (topicIds?.length) tq = tq.in("id", topicIds);
+  const { data: tps } = await tq;
+  const chapterOf = new Map((tps ?? []).map((t) => [t.id as string, t.chapter_id as string]));
+  if (!chapterOf.size) return { added: 0, available: 0 };
+  const { data: items } = await supabase.from("qgen_items").select("id, topic_id, level, standard, data")
+    .in("topic_id", [...chapterOf.keys()]).eq("active", true).eq("lang", r.lang ?? "bn");
+  const pool = shuffle(items ?? []);
+  if (!pool.length) return { added: 0, available: 0 };
+  // round-robin over topics so one big topic does not take every slot
+  const byTopic = new Map<string, typeof pool>();
+  for (const it of pool) byTopic.set(it.topic_id, [...(byTopic.get(it.topic_id) ?? []), it]);
+  const order: typeof pool = [];
+  for (let k = 0; order.length < count * 2 && k < 500; k++) for (const list of byTopic.values()) if (list.length) order.push(list[k % list.length]);
+  let pos = await nextPosition(supabase, quizId);
+  let added = 0;
+  for (const it of order) {
+    if (added >= count) break;
+    const b = buildItem(it.data as Item, newSeed(), CONSTANTS);
+    if (!b) continue;
+    const keys = "abcd";
+    const why = b.why.map((w, i) => (w && i !== b.correct ? `- **${keys[i].toUpperCase()}:** ${w}` : null)).filter(Boolean);
+    const explanation = [b.solution.join("\n"), why.length ? why.join("\n") : "", b.concept.join(" ")].filter(Boolean).join("\n\n");
+    const { data: q } = await supabase.from("questions").insert({
+      body: b.stem, format: "mcq", lang: r.lang ?? "bn", chapter_id: chapterOf.get(it.topic_id), topic_id: it.topic_id,
+      standard: it.standard, difficulty: Math.min(5, (it.level ?? 1) + 1), options: b.options.map((t, i) => ({ key: keys[i], text: t })),
+      source_note: `engine:${it.id}`, review_status: "approved",
+    }).select("id").single();
+    if (!q) continue;
+    await supabase.from("question_keys").insert({ question_id: q.id, correct: [keys[b.correct]], explanation });
+    await supabase.from("quiz_questions").insert({ quiz_id: quizId, question_id: q.id, position: pos++ });
+    added++;
+  }
+  touch(quizId);
+  return { added, available: pool.length };
 }

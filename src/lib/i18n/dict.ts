@@ -801,6 +801,9 @@ const bn = {
   "practice.byTopic": "টপিক ধরে",
   "practice.wrongOnes": "ভুলগুলো",
   "practice.timeUp": "সময় শেষ",
+  "qb.engine": "ইঞ্জিন থেকে নতুন",
+  "qb.engineTail": "টা, নতুন সংখ্যায়",
+  "qb.engineTag": "ইঞ্জিন",
 } as const;
 
 export type Key = keyof typeof bn;
@@ -1590,6 +1593,9 @@ const en: Record<Key, string> = {
   "practice.byTopic": "By topic",
   "practice.wrongOnes": "Mistakes",
   "practice.timeUp": "Time up",
+  "qb.engine": "Fresh from engine",
+  "qb.engineTail": "with new numbers",
+  "qb.engineTag": "engine",
 };
 
 export const DICT: Record<Lang, Record<Key, string>> = { bn, en };

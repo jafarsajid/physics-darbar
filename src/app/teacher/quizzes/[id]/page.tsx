@@ -20,19 +20,21 @@ type Recipe = { chapters?: string[]; subject_id?: string; program_id?: string | 
 type StemRow = { id: string; body: string; image_path: string | null };
 type Row = {
   id: string; body: string; options: { key: string; text: string }[] | null; lang: "bn" | "en"; chapter_id: string | null;
+  topic_id?: string | null; source_note?: string | null;
   standard: string; review_status: string; source_exam: string | null; source_year: number | null;
   format: "mcq" | "cq"; stem_id: string | null; part: string | null; marks: number;
   stems: StemRow | StemRow[] | null;
   question_keys: { correct: unknown; explanation: string | null } | { correct: unknown; explanation: string | null }[] | null;
 };
-const QSEL = "id, body, options, lang, chapter_id, standard, review_status, source_exam, source_year, format, stem_id, part, marks, stems(id, body, image_path), question_keys(correct, explanation)";
+const QSEL = "id, body, options, lang, chapter_id, topic_id, source_note, standard, review_status, source_exam, source_year, format, stem_id, part, marks, stems(id, body, image_path), question_keys(correct, explanation)";
 
 function toQ(r: Row, urls?: Map<string, string>): EQuestion {
   const k = Array.isArray(r.question_keys) ? r.question_keys[0] : r.question_keys;
   const st = Array.isArray(r.stems) ? r.stems[0] : r.stems;
   const cq = r.format === "cq";
   return {
-    id: r.id, body: r.body, options: r.options ?? [], lang: r.lang, chapter_id: r.chapter_id, standard: r.standard,
+    id: r.id, body: r.body, options: r.options ?? [], lang: r.lang, chapter_id: r.chapter_id, topic_id: r.topic_id ?? null, standard: r.standard,
+    engine: typeof r.source_note === "string" && (r.source_note.startsWith("engine:") || r.source_note.startsWith("csca-prep")),
     draft: r.review_status !== "approved", source: [r.source_exam, r.source_year].filter(Boolean).join(" "),
     correct: cq ? null : ((k?.correct as string[] | undefined)?.[0] ?? null), explanation: k?.explanation ?? null,
     format: r.format ?? "mcq", stem_id: r.stem_id, part: r.part, marks: Number(r.marks ?? 1),
@@ -60,7 +62,7 @@ export default async function QuizPage({ params, searchParams }: {
       supabase.from("quiz_questions").select(`position, questions(${QSEL})`).eq("quiz_id", id).order("position"),
       chapterIds.length
         ? supabase.from("questions").select(QSEL).in("chapter_id", chapterIds).eq("lang", qLang).eq("format", "mcq")
-            .order("created_at", { ascending: false }).limit(600)
+            .order("created_at", { ascending: false }).limit(1500)
         : Promise.resolve({ data: [] as Row[] }),
       supabase.from("assignments").select("id, opens_at, due_at, max_attempts, batches(name), profiles(full_name)")
         .eq("quiz_id", id).order("created_at", { ascending: false }),
@@ -114,7 +116,8 @@ export default async function QuizPage({ params, searchParams }: {
 
       {tab === "questions" && (
         <QuizEditor lang={lang} quizId={id} kind={quiz.kind} items={items} bank={(bank ?? []).map((r) => toQ(r as unknown as Row))}
-          chapters={chapters} qLang={qLang} standard={recipe.standard ?? "board"} context={[context, ...chapters.map((c) => c.label)].filter(Boolean)} />
+          chapters={chapters} qLang={qLang} standard={recipe.standard ?? "board"}
+          topics={syllabus.flatMap((sub) => sub.chapters.filter((c) => chapterIds.includes(c.id)).flatMap((c) => c.topics.map((tp) => ({ id: tp.id, label: pick(tp, "name", lang) }))))} context={[context, ...chapters.map((c) => c.label)].filter(Boolean)} />
       )}
 
       {tab === "given" && (nAssign === 0 ? (

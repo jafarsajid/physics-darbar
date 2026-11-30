@@ -8,7 +8,7 @@ import ChipSelect from "@/components/ui/ChipSelect";
 import { EmptyState } from "@/components/ui/basics";
 import { useToast } from "@/components/ui/Toast";
 import { OPTION_LABEL, num, translator, type Key, type Lang } from "@/lib/i18n/dict";
-import { addQuestions, addRandom, removeQuizQuestion, reorderQuiz, writeQuestion } from "../actions";
+import { addFromEngine, addQuestions, addRandom, removeQuizQuestion, reorderQuiz, writeQuestion } from "../actions";
 import { generateForQuiz, saveAiQuestions, type AiDraft } from "../ai-actions";
 import { addCqToQuiz, removeCqFromQuiz, saveCq } from "../cq-actions";
 import { generateCqForQuiz, type CqAiDraft } from "../cq-ai-actions";
@@ -19,6 +19,7 @@ import VoiceButton from "@/components/ui/VoiceButton";
 
 export type EQuestion = {
   id: string; body: string; options: { key: string; text: string }[]; lang: "bn" | "en"; chapter_id: string | null;
+  topic_id?: string | null; engine?: boolean;
   standard: string; draft: boolean; source: string; correct: string | null; explanation: string | null;
   format: "mcq" | "cq"; stem_id: string | null; part: string | null; marks: number; answer: string | null;
   stems: { id: string; body: string; image_path: string | null; image_url: string | null } | null;
@@ -28,9 +29,9 @@ type Tab = "cq" | "bank" | "ai" | "write";
 
 const STD_KEY: Record<string, Key> = { board: "std.board", admission: "std.admission", csca: "std.csca" };
 
-export default function QuizEditor({ lang, quizId, kind, items, bank, chapters, qLang, standard, context }: {
+export default function QuizEditor({ lang, quizId, kind, items, bank, chapters, qLang, standard, context, topics = [] }: {
   lang: Lang; quizId: string; kind: string; items: EQuestion[]; bank: EQuestion[]; chapters: Chapter[];
-  qLang: "bn" | "en"; standard: string; context: string[];
+  qLang: "bn" | "en"; standard: string; context: string[]; topics?: { id: string; label: string }[];
 }) {
   const t = translator(lang);
   const toast = useToast();
@@ -80,7 +81,7 @@ export default function QuizEditor({ lang, quizId, kind, items, bank, chapters, 
 
   const panel = (
     <AddPanel lang={lang} quizId={quizId} exam={kind === "exam"} bank={bank} inQuiz={inQuiz} onAdd={add} onRemove={remove}
-      chapters={chapters} qLang={qLang} standard={standard} context={context} />
+      chapters={chapters} qLang={qLang} standard={standard} context={context} topics={topics} />
   );
 
   return (
@@ -235,9 +236,9 @@ function QuestionCard({ q, n, lang, first, last, onUp, onDown, onRemove }: {
 
 // ───────────────────────── add panel
 
-function AddPanel({ lang, quizId, exam, bank, inQuiz, onAdd, onRemove, chapters, qLang, standard, context }: {
+function AddPanel({ lang, quizId, exam, bank, inQuiz, onAdd, onRemove, chapters, qLang, standard, context, topics }: {
   lang: Lang; quizId: string; exam: boolean; bank: EQuestion[]; inQuiz: Set<string>; onAdd: (q: EQuestion) => void; onRemove: (q: EQuestion) => void;
-  chapters: Chapter[]; qLang: "bn" | "en"; standard: string; context: string[];
+  chapters: Chapter[]; qLang: "bn" | "en"; standard: string; context: string[]; topics: { id: string; label: string }[];
 }) {
   const t = translator(lang);
   const [tab, setTab] = useState<Tab>(exam ? "cq" : "ai");
@@ -259,7 +260,7 @@ function AddPanel({ lang, quizId, exam, bank, inQuiz, onAdd, onRemove, chapters,
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {tab === "cq" && <CqForm lang={lang} quizId={quizId} chapters={chapters} qLang={qLang} standard={standard} />}
-        {tab === "bank" && <BankTab lang={lang} quizId={quizId} bank={bank} inQuiz={inQuiz} onAdd={onAdd} onRemove={onRemove} />}
+        {tab === "bank" && <BankTab lang={lang} quizId={quizId} bank={bank} inQuiz={inQuiz} onAdd={onAdd} onRemove={onRemove} topics={topics} />}
         {tab === "ai" && <AiTab lang={lang} quizId={quizId} context={context} qLang={qLang} exam={exam} chapters={chapters} standard={standard} />}
         {tab === "write" && <WriteTab lang={lang} quizId={quizId} chapters={chapters} qLang={qLang} standard={standard} />}
       </div>
@@ -267,8 +268,9 @@ function AddPanel({ lang, quizId, exam, bank, inQuiz, onAdd, onRemove, chapters,
   );
 }
 
-function BankTab({ lang, quizId, bank, inQuiz, onAdd, onRemove }: {
+function BankTab({ lang, quizId, bank, inQuiz, onAdd, onRemove, topics }: {
   lang: Lang; quizId: string; bank: EQuestion[]; inQuiz: Set<string>; onAdd: (q: EQuestion) => void; onRemove: (q: EQuestion) => void;
+  topics: { id: string; label: string }[];
 }) {
   const t = translator(lang);
   const toast = useToast();
@@ -276,24 +278,54 @@ function BankTab({ lang, quizId, bank, inQuiz, onAdd, onRemove }: {
   const [q, setQ] = useState("");
   const [std, setStd] = useState("all");
   const [n, setN] = useState("");
+  const [en, setEn] = useState("");
+  const [tsel, setTsel] = useState<Set<string>>(new Set());
   const stds = [...new Set(bank.map((b) => b.standard))];
 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return bank.filter((b) => (std === "all" || b.standard === std) && (!needle || b.body.toLowerCase().includes(needle)));
-  }, [bank, q, std]);
-
-  if (bank.length === 0) return <p className="p-5 text-sm text-muted">{t("qb.bankEmpty")}</p>;
+    return bank.filter((b) => (std === "all" || b.standard === std) && (!tsel.size || (b.topic_id && tsel.has(b.topic_id)))
+      && (!needle || b.body.toLowerCase().includes(needle))).slice(0, 200);
+  }, [bank, q, std, tsel]);
+  const picked = tsel.size ? [...tsel] : null;
 
   return (
     <div className="space-y-3 p-4">
+      {topics.length > 0 && (
+        <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
+          {topics.map((tp) => (
+            <button key={tp.id} type="button" className="chip text-xs" data-active={tsel.has(tp.id)}
+              onClick={() => { const s = new Set(tsel); if (s.has(tp.id)) s.delete(tp.id); else s.add(tp.id); setTsel(s); }}>{tp.label}</button>
+          ))}
+        </div>
+      )}
+
+      {/* Fresh questions from the question engine — new numbers every time */}
+      <form className="flex items-center gap-2 rounded-[var(--radius-control)] border border-accent/50 bg-accent-soft p-2" onSubmit={(e) => {
+        e.preventDefault();
+        const count = Math.floor(Number(en));
+        if (!count) return;
+        start(async () => {
+          const r = await addFromEngine(quizId, count, picked);
+          toast(`${num(r.added, lang)}${t("qb.randomAdded")}${r.added < count ? ` · ${t("qb.randomShort")}` : ""}`, { tone: r.added < count ? "warn" : "ok" });
+          setEn("");
+        });
+      }}>
+        <Sparkles size={16} className="ml-1 flex-none text-accent" />
+        <span className="text-sm">{t("qb.engine")}</span>
+        <input type="number" min={1} inputMode="numeric" className="input num !min-h-[36px] w-20 !py-1" value={en} onChange={(e) => setEn(e.target.value)} />
+        <span className="flex-1 text-sm">{t("qb.engineTail")}</span>
+        <button type="submit" className="btn btn-sm" disabled={pending || !Number(en)}><Plus size={15} /></button>
+      </form>
+
+      {bank.length === 0 && <p className="text-sm text-muted">{t("qb.bankEmpty")}</p>}
       {/* Add N at random — any number */}
       <form className="flex items-center gap-2 rounded-[var(--radius-control)] bg-surface-2 p-2" onSubmit={(e) => {
         e.preventDefault();
         const count = Math.floor(Number(n));
         if (!count) return;
         start(async () => {
-          const r = await addRandom(quizId, count, std === "all" ? null : std);
+          const r = await addRandom(quizId, count, std === "all" ? null : std, picked);
           toast(`${num(r.added, lang)}${t("qb.randomAdded")}${r.added < count ? ` · ${t("qb.randomShort")}` : ""}`, { tone: r.added < count ? "warn" : "ok" });
           setN("");
         });
@@ -324,6 +356,7 @@ function BankTab({ lang, quizId, bank, inQuiz, onAdd, onRemove }: {
                 <span className="rounded-full bg-surface-2 px-2 text-xs leading-6 text-muted">{t(STD_KEY[b.standard] ?? "std.board")}</span>
                 {b.draft && !added && <span className="rounded-full border border-warn/60 px-2 text-xs leading-6 text-warn">{t("qb.draft")}</span>}
                 {b.source && <span className="text-xs text-muted">{b.source}</span>}
+                {b.engine && <span className="rounded-full border border-accent/50 px-2 text-xs leading-6 text-accent">{t("qb.engineTag")}</span>}
                 <span className="flex-1" />
                 {added ? (
                   <button type="button" className="btn-quiet btn-sm !text-accent" onClick={() => onRemove(b)}><Check size={15} />{t("qb.added")}</button>
