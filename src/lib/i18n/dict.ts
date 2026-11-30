@@ -788,6 +788,11 @@ const bn = {
   "practice.again": "আবার",
   "practice.gotIt": "পারি",
   "practice.all": "সব",
+  "practice.none": "এখনো নিজে প্র্যাকটিস করেনি",
+  "practice.careless": "তাড়াহুড়োর ভুল",
+  "practice.overconf": "নিশ্চিত, তবু ভুল",
+  "practice.lucky": "আন্দাজে সঠিক",
+  "practice.self": "নিজে প্র্যাকটিস",
 } as const;
 
 export type Key = keyof typeof bn;
@@ -1564,6 +1569,11 @@ const en: Record<Key, string> = {
   "practice.again": "Again",
   "practice.gotIt": "Got it",
   "practice.all": "All",
+  "practice.none": "No self-practice yet",
+  "practice.careless": "Careless",
+  "practice.overconf": "Sure but wrong",
+  "practice.lucky": "Lucky guesses",
+  "practice.self": "Self-practice",
 };
 
 export const DICT: Record<Lang, Record<Key, string>> = { bn, en };

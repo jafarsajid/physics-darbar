@@ -8,6 +8,7 @@ import { pct } from "@/lib/fmt";
 import StudentReportView from "@/components/charts/StudentReportView";
 import { ManageStudent } from "../StudentsView";
 import { loadStudentsData } from "../data";
+import PracticeSummary from "@/components/practice/PracticeSummary";
 
 type Row = { key: string; title: string; kind: string; when: string; state: "done" | "marking" | "missed" | "open"; score?: string; pctv?: number; href?: string };
 
@@ -121,6 +122,13 @@ export default async function StudentProfile({ params, searchParams }: {
             })}
           </ul>
         )}
+      </section>
+
+      {/* Self-practice: readiness, coverage, weak topics, habits */}
+      <section>
+        <h2 className="t-section mb-3">{t("practice.self")}</h2>
+        <PracticeSummary studentId={id} lang={lang} t={(k) => t(k as Key)}
+          subjectIds={[...new Set([...s.enrollments.flatMap((e) => e.subject_ids), ...batches.flatMap((b) => b.subject_ids)])]} />
       </section>
 
       {/* How they're doing */}
