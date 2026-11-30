@@ -145,7 +145,7 @@ export default function Grader({ lang, attemptId, student, title, graded, pages,
         <div className={`${tab === "marks" ? "" : "hidden"} lg:block`}>{marking}</div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-20 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-0 md:left-64">
+      <div className="fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-20 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-0 md:left-[var(--sidebar-w)]">
         <div className="mx-auto flex max-w-6xl items-center gap-2">
           <div className="min-w-0 flex-1">
             <div className="num text-lg font-bold">{num(cqGot + mcq.right, lang)}<span className="text-muted">/{num(cqMax + mcq.total, lang)}</span></div>

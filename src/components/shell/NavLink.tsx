@@ -15,10 +15,21 @@ function PendingBar() {
   return pending ? <span className="nav-progress" aria-hidden /> : null;
 }
 
-export function SideLink({ href, label, icon, active, soon, soonLabel, onNavigate, count = 0 }: {
-  href: string; label: string; icon: IconName; active: boolean; soon?: boolean; soonLabel: string; onNavigate?: () => void; count?: number;
+export function SideLink({ href, label, icon, active, soon, soonLabel, onNavigate, count = 0, slim = false }: {
+  href: string; label: string; icon: IconName; active: boolean; soon?: boolean; soonLabel: string; onNavigate?: () => void; count?: number; slim?: boolean;
 }) {
   const Icon = ICONS[icon];
+  if (slim) {
+    return (
+      <Link href={href} onClick={onNavigate} aria-current={active ? "page" : undefined} aria-label={label} title={label}
+        className={`relative mx-auto flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] transition-colors
+          ${active ? "bg-accent-soft text-accent" : soon ? "text-muted/60 hover:bg-surface-2" : "text-muted hover:bg-surface-2 hover:text-text"}`}>
+        <Pending fallback={<Icon size={20} />} />
+        {count > 0 && <span className="num absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-accent-text">{count > 9 ? "9+" : count}</span>}
+        <PendingBar />
+      </Link>
+    );
+  }
   return (
     <Link href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}
       className={`group flex min-h-[42px] items-center gap-3 rounded-[var(--radius-control)] px-3 text-[15px] transition-colors

@@ -755,6 +755,8 @@ const bn = {
   "nd.replace": "এখনকার লেখা বদলে যাবে। চালিয়ে যাবেন?",
   "nd.write": "লেখা",
   "nd.preview": "প্রিভিউ",
+  "shell.collapse": "মেনু ছোট করুন",
+  "shell.expand": "মেনু বড় করুন",
 } as const;
 
 export type Key = keyof typeof bn;
@@ -1498,6 +1500,8 @@ const en: Record<Key, string> = {
   "nd.replace": "This replaces the current text. Continue?",
   "nd.write": "Write",
   "nd.preview": "Preview",
+  "shell.collapse": "Collapse menu",
+  "shell.expand": "Expand menu",
 };
 
 export const DICT: Record<Lang, Record<Key, string>> = { bn, en };

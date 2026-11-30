@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import AppShell, { type NavSection, type TabItem } from "@/components/shell/AppShell";
 import ProgramSwitcher, { type SwitcherProgram } from "@/components/shell/ProgramSwitcher";
 import type { PaletteItem } from "@/components/shell/CommandPalette";
@@ -85,7 +86,7 @@ export default async function TeacherLayout({ children }: { children: React.Reac
   ];
 
   return (
-    <AppShell variant="mentor" lang={lang} user={{ name: me.full_name, username: me.username }}
+    <AppShell navCollapsed={(await cookies()).get("pd-nav")?.value === "1"} variant="mentor" lang={lang} user={{ name: me.full_name, username: me.username }}
       sections={sections} tabs={tabs} palette={palette} labels={shellLabels(t)}
       switcher={<ProgramSwitcher {...switcherProps} />}
       mobileSwitcher={<ProgramSwitcher {...switcherProps} compact />}>

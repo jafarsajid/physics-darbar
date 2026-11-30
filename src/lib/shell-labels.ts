@@ -7,5 +7,6 @@ export function shellLabels(t: (k: Key) => string): ShellLabels {
     noResults: t("shell.noResults"), menu: t("shell.menu"), close: t("shell.close"), profile: t("shell.profile"),
     logout: t("common.logout"), changePassword: t("shell.changePassword"), themeDark: t("shell.themeDark"),
     themeLight: t("shell.themeLight"), theme: t("common.theme"), notifications: t("shell.notifications"),
+    collapse: t("shell.collapse"), expand: t("shell.expand"), program: t("ps.choose"),
   };
 }

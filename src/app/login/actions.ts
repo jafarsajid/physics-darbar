@@ -1,11 +1,9 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { usernameToEmail } from "@/lib/config";
 import { translator, type Lang } from "@/lib/i18n/dict";
-import { LANG_COOKIE } from "@/lib/i18n/server";
 
 export type FormState = { error?: string } | undefined;
 
@@ -31,11 +29,6 @@ export async function login(_: FormState, formData: FormData): Promise<FormState
   if (mode === "mentor" && profile.role !== "teacher") {
     await supabase.auth.signOut();
     return { error: t("login.err.notTeacher") };
-  }
-
-  // Students see the site in their own medium by default (they can still switch).
-  if (profile.role === "student") {
-    (await cookies()).set(LANG_COOKIE, profile.medium, { path: "/", maxAge: 31536000, sameSite: "lax" });
   }
 
   if (profile.must_change_password) redirect("/change-password");

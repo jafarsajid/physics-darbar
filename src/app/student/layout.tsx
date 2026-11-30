@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import AppShell, { type NavSection, type TabItem } from "@/components/shell/AppShell";
 import { requireStudent } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
@@ -26,7 +27,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
   const sections: NavSection[] = [{ items: [...tabs] }];
 
   return (
-    <AppShell variant="student" lang={lang} user={{ name: me.full_name, username: me.username }}
+    <AppShell navCollapsed={(await cookies()).get("pd-nav")?.value === "1"} variant="student" lang={lang} user={{ name: me.full_name, username: me.username }}
       sections={sections} tabs={[...tabs] as TabItem[]} labels={shellLabels(t)} bellCount={unread}>
       <SWRegister />
       {children}

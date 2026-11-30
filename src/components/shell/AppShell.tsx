@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, KeyRound, LogOut, Menu as MenuIcon, Search, X } from "lucide-react";
+import { Bell, KeyRound, Layers, LogOut, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import Menu, { MenuDivider, MenuItem } from "@/components/ui/Menu";
 import ThemeToggle, { ThemeMenuRow } from "@/components/ThemeToggle";
 import LangSwitch from "@/components/LangSwitch";
@@ -19,7 +19,7 @@ export type TabItem = NavItem | { more: true; label: string };
 export type ShellLabels = {
   app: string; soon: string; search: string; searchPh: string; noResults: string; menu: string; close: string;
   profile: string; logout: string; changePassword: string; themeDark: string; themeLight: string; theme: string;
-  notifications: string;
+  notifications: string; collapse: string; expand: string; program: string;
 };
 
 function isActive(path: string, item: NavItem) {
@@ -31,13 +31,20 @@ function isActive(path: string, item: NavItem) {
  * desktop = fixed sidebar + top bar · phone = top bar + bottom tab bar (+ ☰ drawer for the mentor).
  */
 export default function AppShell({
-  variant, lang, user, sections, tabs, switcher, mobileSwitcher, palette = [], labels, bellCount = 0, children,
+  variant, lang, user, sections, tabs, switcher, mobileSwitcher, palette = [], labels, bellCount = 0, navCollapsed = false, children,
 }: {
   variant: "mentor" | "student"; lang: Lang; user: { name: string; username: string };
   sections: NavSection[]; tabs: TabItem[]; switcher?: React.ReactNode; mobileSwitcher?: React.ReactNode;
-  palette?: PaletteItem[]; labels: ShellLabels; bellCount?: number; children: React.ReactNode;
+  palette?: PaletteItem[]; labels: ShellLabels; bellCount?: number; navCollapsed?: boolean; children: React.ReactNode;
 }) {
   const path = usePathname();
+  // Desktop sidebar: full, or icons only. Remembered in a cookie so the page doesn't jump on load.
+  const [collapsed, setCollapsed] = useState(navCollapsed);
+  const toggleNav = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    document.cookie = `pd-nav=${next ? "1" : "0"}; path=/; max-age=31536000; samesite=lax`;
+  };
   const [drawer, setDrawer] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const mentor = variant === "mentor";
@@ -50,17 +57,18 @@ export default function AppShell({
     return () => document.removeEventListener("keydown", onKey);
   }, [drawer]);
 
-  const nav = (onNavigate?: () => void) => (
-    <nav className="flex flex-col gap-0.5 px-3 pb-6">
+  const nav = (onNavigate?: () => void, slim = false) => (
+    <nav className={`flex flex-col gap-0.5 pb-6 ${slim ? "px-2" : "px-3"}`}>
       {sections.map((s, i) => (
         <div key={i} className={i > 0 ? "mt-3" : ""}>
-          {s.title && (
+          {s.title && slim && <div className="mx-2 mb-2 h-px bg-border" />}
+          {s.title && !slim && (
             <div className="flex items-center gap-2 px-3 pb-1.5 pt-1 text-xs font-medium text-muted">
               <span className="h-px w-3 bg-border" />{s.title}<span className="h-px flex-1 bg-border" />
             </div>
           )}
           {s.items.map((it) => (
-            <SideLink key={it.href} {...it} active={isActive(path, it)} soonLabel={labels.soon} onNavigate={onNavigate} />
+            <SideLink key={it.href} {...it} active={isActive(path, it)} soonLabel={labels.soon} onNavigate={onNavigate} slim={slim} />
           ))}
         </div>
       ))}
@@ -102,12 +110,20 @@ export default function AppShell({
   );
 
   return (
-    <div className="min-h-dvh md:pl-64">
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-y-auto border-r border-border bg-surface md:flex">
-        <div className="px-5 pb-3 pt-4">{brand}</div>
-        {switcher && <div className="px-3 pb-3">{switcher}</div>}
-        {nav()}
+    <div className="min-h-dvh md:pl-[var(--sidebar-w)]" style={{ "--sidebar-w": collapsed ? "4.5rem" : "16rem" } as React.CSSProperties}>
+      {/* Desktop sidebar: full or icons only */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--sidebar-w)] flex-col overflow-y-auto overflow-x-hidden border-r border-border bg-surface transition-[width] duration-200 md:flex">
+        <div className={`flex items-center pb-3 pt-4 ${collapsed ? "justify-center px-2" : "px-5"}`}>
+          {collapsed ? (
+            <Link href={mentor ? "/teacher" : "/student"} title={labels.app} className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-accent text-sm font-bold text-accent-text">Φ</Link>
+          ) : brand}
+        </div>
+        {switcher && (collapsed ? (
+          <div className="flex justify-center pb-3">
+            <button type="button" className="icon-btn" onClick={toggleNav} title={labels.program} aria-label={labels.program}><Layers size={19} /></button>
+          </div>
+        ) : <div className="px-3 pb-3">{switcher}</div>)}
+        {nav(undefined, collapsed)}
       </aside>
 
       {/* Phone drawer (mentor) */}
@@ -131,6 +147,10 @@ export default function AppShell({
             <MenuIcon size={21} />
           </button>
         )}
+        <button type="button" className="icon-btn -ml-2 mr-1 hidden md:inline-flex" onClick={toggleNav}
+          aria-label={collapsed ? labels.expand : labels.collapse} title={collapsed ? labels.expand : labels.collapse}>
+          {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+        </button>
         <div className="min-w-0 flex-1 md:hidden">{mentor ? mobileSwitcher : <div className="pl-2">{brand}</div>}</div>
 
         {mentor && (

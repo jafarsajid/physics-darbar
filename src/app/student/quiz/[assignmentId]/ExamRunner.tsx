@@ -219,7 +219,7 @@ export default function ExamRunner({ title, attemptId, blocks, endsAt, pages: in
         </section>
       )}
 
-      <div className="fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-20 border-t md:bottom-0 md:left-64 border-border bg-bg/95 px-4 py-3 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-20 border-t md:bottom-0 md:left-[var(--sidebar-w)] border-border bg-bg/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center gap-3">
           <span className="t-small flex-1 text-muted">
             {cqs.length > 0 && <>{t("ex.pages")} <b className="num text-text">{num(pages.filter((p) => p.state === "ok").length, lang)}</b></>}
