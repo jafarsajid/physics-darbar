@@ -48,7 +48,7 @@ export default async function TeacherLayout({ children }: { children: React.Reac
         { href: "/teacher/syllabus", label: t("nav.syllabusProgress"), icon: "syllabus" },
         { href: "/teacher/questions", label: t("nav.questions"), icon: "questions" },
         { href: "/teacher/quizzes", label: t("nav.qeps"), icon: "quizzes" },
-        { href: "/teacher/reports", label: t("nav.report"), icon: "reports", soon: true },
+        { href: "/teacher/reports", label: t("nav.report"), icon: "reports" },
         { href: "/teacher/calendar", label: t("nav.calendar"), icon: "calendar", soon: true },
         { href: "/teacher/announcements", label: t("nav.announcements"), icon: "announcements" },
       ],

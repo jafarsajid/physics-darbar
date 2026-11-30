@@ -1,0 +1,149 @@
+import Link from "next/link";
+import { BarChart3, CircleHelp, Clock3, Send, TrendingDown, TriangleAlert, Trophy, Users } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n/server";
+import { num, type Lang } from "@/lib/i18n/dict";
+import { getActiveProgram, getCatalog, programLabel } from "@/lib/programs";
+import { buildReport, MIN_N } from "@/lib/reports";
+import { EmptyState, Meta, PageHeader } from "@/components/ui/basics";
+import Heatmap from "@/components/charts/Heatmap";
+import TrendLine from "@/components/charts/TrendLine";
+import { PracticeButton, StudentTable } from "./ui";
+import { pct } from "@/lib/fmt";
+
+type SP = { batch?: string; days?: string; subject?: string };
+
+function Tile({ icon: Icon, label, value, sub, tone }: { icon: typeof Users; label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: string }) {
+  return (
+    <div className="card p-4">
+      <div className="t-small flex items-center gap-1.5 text-muted"><Icon size={15} />{label}</div>
+      <div className={`num mt-1 text-2xl font-semibold ${tone ?? ""}`}>{value}</div>
+      {sub && <div className="t-small mt-0.5 text-muted">{sub}</div>}
+    </div>
+  );
+}
+
+const weekLabel = (iso: string, lang: Lang) =>
+  new Date(`${iso}T00:00:00+06:00`).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", timeZone: "Asia/Dhaka" });
+
+export default async function ReportsPage({ searchParams }: { searchParams: Promise<SP> }) {
+  const sp = await searchParams;
+  const days = sp.days === "7" ? 7 : sp.days === "all" ? null : 30;
+  const supabase = await createClient();
+  const [{ lang, t }, active, catalog, { data: batches }] = await Promise.all([
+    getT(), getActiveProgram(), getCatalog(),
+    supabase.from("batches").select("id, name, program_id").eq("is_active", true).order("name"),
+  ]);
+  const myBatches = (batches ?? []).filter((b) => !active || b.program_id === active.id);
+  const batchId = myBatches.some((b) => b.id === sp.batch) ? sp.batch! : null;
+  const r = await buildReport({ programId: active?.id ?? null, batchId, studentId: null, subjectId: sp.subject ?? null, days, lang });
+  const fp = (v: number) => pct(v, lang);
+
+  const q = (patch: Partial<SP>) => {
+    const p = new URLSearchParams();
+    const next = { batch: batchId ?? undefined, days: sp.days, subject: r.subjectId ?? undefined, ...patch };
+    Object.entries(next).forEach(([k, v]) => { if (v) p.set(k, v); });
+    return `/teacher/reports${p.size ? `?${p}` : ""}`;
+  };
+  const target = batchId ? { kind: "batch" as const, id: batchId } : active ? { kind: "program" as const, id: active.id } : null;
+
+  // Who needs a nudge: missed work, piling up, falling scores, gone quiet
+  const weekAgo = Date.now() - 7 * 864e5;
+  const attention = r.students.map((s) => ({
+    s,
+    reasons: [
+      s.missed > 0 && { icon: TriangleAlert, text: `${num(s.missed, lang)}${t("rp.missedN")}`, tone: "danger" as const },
+      s.pending >= 2 && { icon: Clock3, text: `${num(s.pending, lang)}${t("rp.pendingN")}`, tone: "warn" as const },
+      s.trend !== null && s.trend <= -10 && { icon: TrendingDown, text: t("rp.falling"), tone: "danger" as const },
+      s.assigned > 0 && (!s.lastActive || +new Date(s.lastActive) < weekAgo) && { icon: Clock3, text: t("rp.inactive"), tone: "warn" as const },
+    ].filter(Boolean) as { icon: typeof Users; text: string; tone: "danger" | "warn" }[],
+  })).filter((x) => x.reasons.length).sort((a, b) => b.reasons.length - a.reasons.length).slice(0, 8);
+
+  return (
+    <div>
+      <PageHeader title={`${t("rp.title")}${active ? ` · ${programLabel(active, catalog.exams, lang)}` : ""}`} />
+
+      {/* Filters, one row */}
+      <div className="no-scrollbar -mx-4 mb-5 flex items-center gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+        <Link href={q({ batch: undefined })} className="chip" data-active={!batchId}>{t("rp.allBatches")}</Link>
+        {myBatches.map((b) => <Link key={b.id} href={q({ batch: b.id })} className="chip" data-active={batchId === b.id}>{b.name}</Link>)}
+        <span className="mx-1 h-6 w-px flex-none bg-border" />
+        {([["7", t("rp.d7")], [undefined, t("rp.d30")], ["all", t("rp.all")]] as const).map(([v, l]) => (
+          <Link key={l} href={q({ days: v })} className="chip" data-active={(sp.days ?? undefined) === v}>{l}</Link>
+        ))}
+        {r.subjects.length > 1 && <span className="mx-1 h-6 w-px flex-none bg-border" />}
+        {r.subjects.length > 1 && r.subjects.map((s) => <Link key={s.id} href={q({ subject: s.id })} className="chip" data-active={r.subjectId === s.id}>{s.name}</Link>)}
+      </div>
+
+      {r.kpi.answered === 0 && r.kpi.pending + r.kpi.missed === 0 ? (
+        <EmptyState icon={<BarChart3 size={26} />} title={t("rp.none")} body={t("rp.noneBody")} />
+      ) : (
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Tile icon={Users} label={t("rp.kActive")} value={`${num(r.kpi.active, lang)}/${num(r.kpi.students, lang)}`} />
+            <Tile icon={Trophy} label={t("rp.kAvg")} value={pct(r.kpi.avgPct, lang)}
+              tone={r.kpi.avgPct == null ? "" : r.kpi.avgPct < 50 ? "text-danger" : r.kpi.avgPct < 70 ? "text-warn" : "text-ok"} />
+            <Tile icon={Send} label={t("rp.kCompletion")} value={r.kpi.completion == null ? "—" : pct(r.kpi.completion * 100, lang)}
+              sub={r.kpi.missed ? <span className="text-danger">{num(r.kpi.missed, lang)}{t("rp.missedN")}</span> : undefined} />
+            <Tile icon={CircleHelp} label={t("rp.kAnswers")} value={num(r.kpi.answered, lang)} sub={r.kpi.accuracy == null ? undefined : `✓ ${fp(r.kpi.accuracy * 100)}`} />
+          </div>
+
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className="card p-4">
+              <h2 className="t-section mb-3">{t("rp.attention")}</h2>
+              {attention.length === 0 ? <p className="text-sm text-muted">{t("rp.allGood")}</p> : (
+                <ul className="divide-y divide-border">
+                  {attention.map(({ s, reasons }) => (
+                    <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+                      <Link href={`/teacher/reports/${s.id}`} className="min-w-[7rem] flex-1 font-medium hover:text-accent">{s.name}</Link>
+                      {reasons.map((x, i) => <Meta key={i} icon={x.icon} tone={x.tone} className="t-small">{x.text}</Meta>)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="card p-4">
+              <h2 className="t-section mb-3">{t("rp.weakTopics")}</h2>
+              {r.topics.filter((x) => x.acc < 0.7).length === 0 ? <p className="text-sm text-muted">{t("rp.allGood")}</p> : (
+                <ul className="space-y-3">
+                  {r.topics.filter((x) => x.acc < 0.7).slice(0, 6).map((tp) => (
+                    <li key={tp.id} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium">{tp.name}</p>
+                        <p className="t-small flex flex-wrap gap-x-3 text-muted">
+                          <span>{tp.chapter}</span>
+                          <span className={tp.acc < 0.5 ? "text-danger" : "text-warn"}>{fp(tp.acc * 100)}</span>
+                          {tp.weakStudents > 0 && <Meta icon={Users}>{num(tp.weakStudents, lang)}{t("rp.weakStudentsN")}</Meta>}
+                        </p>
+                      </div>
+                      {target && <PracticeButton lang={lang} topicId={tp.id} target={target} />}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+
+          {r.chapters.length > 0 && r.students.length > 0 && (
+            <section className="card p-4">
+              <h2 className="t-section mb-3">{t("rp.heat")}</h2>
+              <Heatmap rows={r.students.filter((s) => s.answered > 0).map((s) => ({ id: s.id, name: s.name }))} cols={r.chapters} cells={r.heat}
+                minN={MIN_N} lang={lang} hrefBase="/teacher/reports/" labels={{ answers: t("rp.answers"), few: t("rp.few") }} />
+            </section>
+          )}
+
+          <section className="card p-4">
+            <h2 className="t-section mb-2">{t("rp.trend")}</h2>
+            <TrendLine points={r.weeks.map((w) => ({ label: weekLabel(w.week, lang), value: w.acc * 100, sub: `${num(w.n, lang)} ${t("rp.answers")}` }))} empty={t("rp.noData")} lang={lang} />
+          </section>
+
+          <section className="card p-2 sm:p-4">
+            <h2 className="t-section mb-2 px-2 sm:px-0">{t("rp.students")}</h2>
+            <StudentTable lang={lang} rows={r.students} />
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -21,7 +21,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
     { href: "/student/study", label: t("nav.sRead"), icon: "study" },
     { href: "/student/practice", label: t("nav.sPractice"), icon: "practice", soon: true },
     { href: "/student/tasks", label: t("nav.sTasks"), icon: "tasks" },
-    { href: "/student/me", label: t("nav.sMe"), icon: "me", soon: true },
+    { href: "/student/me", label: t("nav.sMe"), icon: "me" },
   ] as const;
   const sections: NavSection[] = [{ items: [...tabs] }];
 
