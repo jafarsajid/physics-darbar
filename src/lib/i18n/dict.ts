@@ -793,6 +793,8 @@ const bn = {
   "practice.overconf": "নিশ্চিত, তবু ভুল",
   "practice.lucky": "আন্দাজে সঠিক",
   "practice.self": "নিজে প্র্যাকটিস",
+  "practice.mastery": "দক্ষতা",
+  "study.formulas": "ফর্মুলা নোট ডাউনলোড",
 } as const;
 
 export type Key = keyof typeof bn;
@@ -1574,6 +1576,8 @@ const en: Record<Key, string> = {
   "practice.overconf": "Sure but wrong",
   "practice.lucky": "Lucky guesses",
   "practice.self": "Self-practice",
+  "practice.mastery": "Mastery",
+  "study.formulas": "Download formula notes",
 };
 
 export const DICT: Record<Lang, Record<Key, string>> = { bn, en };
