@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useOptimistic, useState, useTransition } from "react";
-import { ArrowDown, ArrowUp, BookOpen, Check, Paperclip, PenLine, Plus, Search, Shuffle, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Check, Loader2, Paperclip, PenLine, Plus, Search, Shuffle, Sparkles, X } from "lucide-react";
 import MathText from "@/components/MathText";
 import SlideOver from "@/components/ui/SlideOver";
 import ChipSelect from "@/components/ui/ChipSelect";
@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/basics";
 import { useToast } from "@/components/ui/Toast";
 import { OPTION_LABEL, num, translator, type Key, type Lang } from "@/lib/i18n/dict";
 import { addQuestions, addRandom, removeQuizQuestion, reorderQuiz, writeQuestion } from "../actions";
+import { generateForQuiz, saveAiQuestions, type AiDraft } from "../ai-actions";
 
 export type EQuestion = {
   id: string; body: string; options: { key: string; text: string }[]; lang: "bn" | "en"; chapter_id: string | null;
@@ -152,7 +153,7 @@ function AddPanel({ lang, quizId, bank, inQuiz, onAdd, onRemove, chapters, qLang
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {tab === "bank" && <BankTab lang={lang} quizId={quizId} bank={bank} inQuiz={inQuiz} onAdd={onAdd} onRemove={onRemove} />}
-        {tab === "ai" && <AiTab lang={lang} context={context} />}
+        {tab === "ai" && <AiTab lang={lang} quizId={quizId} context={context} qLang={qLang} />}
         {tab === "write" && <WriteTab lang={lang} quizId={quizId} chapters={chapters} qLang={qLang} standard={standard} />}
       </div>
     </>
@@ -231,20 +232,151 @@ function BankTab({ lang, quizId, bank, inQuiz, onAdd, onRemove }: {
   );
 }
 
-function AiTab({ lang, context }: { lang: Lang; context: string[] }) {
+function AiTab({ lang, quizId, context, qLang }: { lang: Lang; quizId: string; context: string[]; qLang: "bn" | "en" }) {
   const t = translator(lang);
+  const toast = useToast();
+  const [prompt, setPrompt] = useState("");
+  const [files, setFiles] = useState<{ name: string; type: string; data: string; size: number }[]>([]);
+  const [busy, startGen] = useTransition();
+  const [saving, startSave] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{ drafts: AiDraft[]; model: string } | null>(null);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [open, setOpen] = useState<number | null>(null);
+
+  const errText = (e: string) => {
+    const k = `ai.err.${e}` as Key;
+    return t(k) !== k ? t(k) : `${t("ai.err.other")}: ${e}`;
+  };
+
+  async function addFiles(list: FileList | null) {
+    if (!list) return;
+    const next = [...files];
+    for (const f of Array.from(list).slice(0, 3 - files.length)) {
+      const data = await new Promise<string>((res) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result).split(",")[1] ?? "");
+        r.readAsDataURL(f);
+      });
+      next.push({ name: f.name, type: f.type, data, size: f.size });
+    }
+    if (next.reduce((s, f) => s + f.size, 0) > 3 * 1024 * 1024) { toast(t("ai.fileTooBig"), { tone: "warn" }); return; }
+    setFiles(next);
+  }
+
+  function generate() {
+    setError(null);
+    startGen(async () => {
+      const r = await generateForQuiz(quizId, prompt, files.map(({ name, type, data }) => ({ name, type, data })));
+      if (!r.ok) { setError(errText(r.error)); return; }
+      setResult({ drafts: r.drafts, model: r.model });
+      // Pre-tick everything except questions the checks flagged
+      setPicked(new Set(r.drafts.map((d, i) => (d.flags.length ? -1 : i)).filter((i) => i >= 0)));
+    });
+  }
+
+  function save() {
+    if (!result) return;
+    const chosen = result.drafts.filter((_, i) => picked.has(i));
+    if (!chosen.length) return;
+    startSave(async () => {
+      const r = await saveAiQuestions(quizId, chosen.map((d) => ({ body: d.body, options: d.options, correct: d.correct, explanation: d.explanation, standard: d.standard, chapter_id: d.chapter_id, difficulty: d.difficulty, flags: d.flags })), result.model);
+      if (!r.ok) { toast(r.error, { tone: "danger" }); return; }
+      toast(`${num(r.added, lang)}${t("ai.added")}`);
+      const left = result.drafts.filter((_, i) => !picked.has(i));
+      setResult(left.length ? { ...result, drafts: left } : null);
+      setPicked(new Set());
+    });
+  }
+
+  const L = OPTION_LABEL[qLang];
   return (
     <div className="space-y-3 p-4">
       <div className="flex flex-wrap gap-1.5">
         {context.map((c) => <span key={c} className="chip !min-h-[28px] !py-0 text-xs" data-active="true">{c}</span>)}
       </div>
-      <textarea rows={5} className="input" placeholder={t("qb.aiPh")} />
+      <textarea rows={4} className="input" placeholder={t("qb.aiPh")} value={prompt} onChange={(e) => setPrompt(e.target.value)}
+        onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); generate(); } }} />
+      {files.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {files.map((f, i) => (
+            <span key={i} className="chip text-xs" data-active="true">{f.name}
+              <button type="button" aria-label="remove" onClick={() => setFiles(files.filter((_, j) => j !== i))}><X size={13} /></button></span>
+          ))}
+        </div>
+      )}
       <div className="flex items-center gap-2">
-        <button type="button" className="btn-ghost btn-sm" disabled><Paperclip size={15} />{t("qb.attach")}</button>
+        <label className="btn-ghost btn-sm cursor-pointer" title={t("ai.fileHint")}>
+          <Paperclip size={15} />{t("qb.attach")}
+          <input type="file" hidden multiple accept="image/png,image/jpeg,image/webp,application/pdf"
+            onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+        </label>
         <span className="flex-1" />
-        <button type="button" className="btn btn-sm" disabled><Sparkles size={15} />{t("qb.aiGo")}</button>
+        <button type="button" className="btn btn-sm" disabled={busy || !prompt.trim()} onClick={generate}>
+          {busy ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}{result ? t("ai.again") : t("qb.aiGo")}
+        </button>
       </div>
-      <p className="rounded-[var(--radius-control)] border border-dashed border-border p-3 text-sm text-muted">{t("qb.aiSoon")}</p>
+
+      {busy && (
+        <div role="status" className="space-y-2 rounded-[var(--radius-control)] bg-surface-2 p-3 text-sm text-muted">
+          <div className="flex items-center gap-2"><Loader2 size={15} className="spin text-accent" />{t("ai.working")}</div>
+          <div className="skeleton h-3 w-4/5" /><div className="skeleton h-3 w-3/5" />
+        </div>
+      )}
+      {error && <p className="field-error">{error}</p>}
+
+      {result && !busy && (
+        <div className="space-y-2 pt-1">
+          <div className="flex items-center gap-2">
+            <span className="t-section flex-1">{t("ai.results")} · {num(result.drafts.length, lang)}</span>
+            <button type="button" className="btn-quiet btn-sm" onClick={() => setPicked(picked.size === result.drafts.length ? new Set() : new Set(result.drafts.map((_, i) => i)))}>
+              {picked.size === result.drafts.length ? t("ai.selectNone") : t("ai.selectAll")}
+            </button>
+          </div>
+          <p className="t-small text-muted">{t("ai.pickHint")}</p>
+          <ul className="space-y-2">
+            {result.drafts.map((d, i) => {
+              const on = picked.has(i);
+              return (
+                <li key={i} className={`rounded-[var(--radius-control)] border p-3 text-sm ${on ? "border-accent bg-accent-soft" : "border-border"}`}>
+                  <div className="flex gap-3">
+                    <button type="button" aria-pressed={on} aria-label="pick" onClick={() => { const n = new Set(picked); if (on) n.delete(i); else n.add(i); setPicked(n); }}
+                      className={`mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-md border ${on ? "border-accent bg-accent text-accent-text" : "border-border"}`}>
+                      {on && <Check size={14} strokeWidth={3} />}
+                    </button>
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <MathText text={d.body} />
+                      <div className="grid gap-x-3 gap-y-0.5 sm:grid-cols-2">
+                        {d.options.map((o, j) => {
+                          const k = "abcd"[j];
+                          return <div key={j} className={`flex gap-1.5 ${k === d.correct ? "font-medium text-ok" : "text-muted"}`}><span>{L[k]}.</span><MathText text={o} /></div>;
+                        })}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className="rounded-full bg-surface-2 px-2 leading-6 text-muted">{t(STD_KEY[d.standard] ?? "std.board")}</span>
+                        {d.check === "match" && <span className="rounded-full bg-ok/15 px-2 leading-6 text-ok">✓ {t("ai.calcOk")}</span>}
+                        {d.flags.includes("CALC_MISMATCH") && <span className="rounded-full bg-danger/15 px-2 leading-6 text-danger">⚠ {t("ai.calcBad")}</span>}
+                        {d.flags.includes("DUP_OPTIONS") && <span className="rounded-full bg-warn/15 px-2 leading-6 text-warn">⚠ {t("ai.dupOptions")}</span>}
+                        {d.flags.includes("BAD_KEY") && <span className="rounded-full bg-warn/15 px-2 leading-6 text-warn">⚠ {t("ai.badKey")}</span>}
+                        {d.explanation && (
+                          <button type="button" className="text-accent hover:underline" onClick={() => setOpen(open === i ? null : i)}>{t("ai.explain")}</button>
+                        )}
+                      </div>
+                      {open === i && d.explanation && <MathText text={d.explanation} className="rounded-[var(--radius-control)] bg-surface-2 p-2 text-muted" />}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="sticky bottom-0 -mx-4 border-t border-border bg-surface px-4 py-3">
+            <button type="button" className="btn w-full" disabled={saving || picked.size === 0} onClick={save}>
+              {saving ? <Loader2 size={16} className="spin" /> : <Plus size={16} />}{t("ai.addPicked")} ({num(picked.size, lang)})
+            </button>
+            <p className="t-small mt-1 text-center text-muted">{t("ai.model")}: {result.model}</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

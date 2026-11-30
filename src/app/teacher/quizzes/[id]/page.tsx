@@ -10,6 +10,9 @@ import { BarChart3, Send } from "lucide-react";
 import QuizEditor, { type EQuestion } from "./QuizEditor";
 import QuizHeader, { CancelAssignment } from "./QuizHeader";
 
+// AI generation runs as a server action from this page and can take a while
+export const maxDuration = 120;
+
 type Recipe = { chapters?: string[]; subject_id?: string; program_id?: string | null; lang?: "bn" | "en"; standard?: string };
 type Row = {
   id: string; body: string; options: { key: string; text: string }[]; lang: "bn" | "en"; chapter_id: string | null;

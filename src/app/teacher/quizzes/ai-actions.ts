@@ -1,0 +1,168 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireTeacher } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { gemini, geminiConfigured, type GeminiPart } from "@/lib/ai/gemini";
+import { checkAnswer, type CheckResult } from "@/lib/ai/check";
+
+export type AiDraft = {
+  body: string;
+  options: string[];          // 4 texts, order a b c d
+  correct: "a" | "b" | "c" | "d";
+  explanation: string;
+  standard: "board" | "admission" | "csca";
+  chapter_id: string;
+  difficulty: number;
+  check: CheckResult;          // code re-check of the arithmetic
+  flags: string[];             // automatic warnings
+};
+
+const STANDARD_TEXT = {
+  board: { bn: "HSC বোর্ড পরীক্ষার মান", en: "HSC board exam level" },
+  admission: { bn: "ইঞ্জিনিয়ারিং/ভার্সিটি ভর্তি পরীক্ষার মান (বোর্ডের চেয়ে কঠিন, বহু ধাপের হিসাব)", en: "engineering/university admission level (harder than board, multi-step)" },
+  csca: { bn: "CSCA (China Scholarship Council Assessment) মান", en: "CSCA (China Scholarship Council Assessment) level" },
+} as const;
+
+const Out = z.object({
+  questions: z.array(z.object({
+    body: z.string().min(1),
+    options: z.array(z.string()).min(4),
+    correct: z.string(),
+    explanation: z.string().optional().default(""),
+    standard: z.string().optional(),
+    chapter: z.coerce.number().optional(),
+    difficulty: z.coerce.number().optional(),
+    calc: z.string().nullable().optional(),
+  }).passthrough()).max(120),
+});
+
+type Recipe = { chapters?: string[]; lang?: "bn" | "en"; standard?: string; subject_id?: string };
+
+/**
+ * The mentor writes what he wants in plain words ("৪০টা MCQ, ২০টা বোর্ডের মতো…");
+ * the quiz's program, subject, chapters, topics and language are added as context.
+ * Nothing is saved yet: the mentor ticks what to keep.
+ */
+export async function generateForQuiz(quizId: string, instruction: string, files: { name: string; type: string; data: string }[] = []):
+  Promise<{ ok: true; drafts: AiDraft[]; model: string } | { ok: false; error: string }> {
+  await requireTeacher();
+  if (!geminiConfigured()) return { ok: false, error: "AI_NOT_CONFIGURED" };
+  const text = instruction.trim();
+  if (!text) return { ok: false, error: "EMPTY" };
+  if (files.length > 3 || files.some((f) => f.data.length > 4_500_000 || !/^(image\/(png|jpeg|webp)|application\/pdf)$/.test(f.type))) {
+    return { ok: false, error: "FILE" };
+  }
+
+  const supabase = await createClient();
+  const { data: quiz } = await supabase.from("quizzes").select("title, kind, recipe").eq("id", quizId).single();
+  if (!quiz) return { ok: false, error: "QUIZ" };
+  const r = (quiz.recipe ?? {}) as Recipe;
+  const lang = r.lang ?? "bn";
+  const std = (r.standard ?? "board") as keyof typeof STANDARD_TEXT;
+  const chapterIds = r.chapters ?? [];
+
+  const [{ data: chapters }, { data: examples }, { data: subject }] = await Promise.all([
+    supabase.from("chapters").select("id, number, name_bn, name_en, topics(position, name_bn, name_en)").in("id", chapterIds),
+    // Style examples from the mentor's own approved bank (no student data involved)
+    supabase.from("questions").select("body, options, standard").in("chapter_id", chapterIds).eq("lang", lang)
+      .eq("review_status", "approved").eq("ai_generated", false).limit(8),
+    r.subject_id ? supabase.from("subjects").select("name_bn, name_en").eq("id", r.subject_id).single() : Promise.resolve({ data: null }),
+  ]);
+  const ch = (chapters ?? []).sort((a, b) => a.number - b.number);
+  const name = (x: { name_bn: string; name_en: string } | null) => (x ? (lang === "bn" ? x.name_bn : x.name_en) || x.name_en : "");
+
+  const context = [
+    `Subject: ${name(subject)}`,
+    `Chapters (use the index number in "chapter"):`,
+    ...ch.map((c, i) => `  ${i + 1}. ${name(c)} — topics: ${(c.topics ?? []).sort((a, b) => a.position - b.position).map((tp) => name(tp)).join("; ")}`),
+    `Default level: ${STANDARD_TEXT[std][lang]}`,
+    `Quiz kind: ${quiz.kind}`,
+    examples?.length ? `Examples of the mentor's own style:\n${examples.map((e, i) => `${i + 1}) ${e.body}`).join("\n")}` : "",
+  ].filter(Boolean).join("\n");
+
+  const system = [
+    `You write multiple-choice physics/maths questions for a Bangladeshi mentor's students (HSC board, engineering/university admission, CSCA).`,
+    `Write every question, option and explanation in ${lang === "bn" ? "Bangla (standard textbook Bangla as used in NCTB HSC books; keep SI units and symbols in Latin)" : "English"}.`,
+    `Follow the mentor's instruction exactly: number of questions, mix of levels, style, examples. If he gives no number, write 10.`,
+    `Math goes inside $...$ (KaTeX), e.g. $v = u + at$, $30^\\circ$, $9.8\\,\\text{m s}^{-2}$.`,
+    `Exactly 4 options, one correct. Distractors must be plausible (typical mistakes: wrong formula, missing factor 2, degree/radian, unit slip).`,
+    `Never claim a question is from a real board or university exam paper, never write a board name or year. These are original "board-style" questions.`,
+    `For a numerical answer, give "calc": a plain arithmetic expression that evaluates to the correct option's number, using + - * / ^ ( ) sqrt sin cos tan (degrees) pi, numbers only, no units, no variables. Otherwise "calc": null.`,
+    `"standard" is one of "board", "admission", "csca". "difficulty" is 1–5.`,
+    `Return only JSON: {"questions":[{"body":"","options":["","","",""],"correct":"a|b|c|d","explanation":"","standard":"","chapter":1,"difficulty":3,"calc":null}]}`,
+  ].join("\n");
+
+  const parts: GeminiPart[] = [
+    { text: `CONTEXT\n${context}\n\nMENTOR'S INSTRUCTION\n${text}` },
+    ...files.map((f) => ({ inlineData: { mimeType: f.type, data: f.data } })),
+  ];
+
+  const res = await gemini({ system, parts });
+  if (!res.ok) return { ok: false, error: res.code === 429 ? "QUOTA" : res.error === "timeout" ? "TIMEOUT" : res.error };
+
+  let parsed: z.infer<typeof Out>;
+  try {
+    const raw = res.text.replace(/^```(?:json)?\s*|\s*```$/g, "");
+    parsed = Out.parse(JSON.parse(raw));
+  } catch {
+    return { ok: false, error: "BAD_JSON" };
+  }
+
+  const drafts: AiDraft[] = parsed.questions.map((q) => {
+    const options = q.options.slice(0, 4).map((o) => String(o).trim());
+    const key = (String(q.correct).trim().toLowerCase()[0] ?? "a") as AiDraft["correct"];
+    const correct = (["a", "b", "c", "d"].includes(key) ? key : "a") as AiDraft["correct"];
+    const flags: string[] = [];
+    if (new Set(options.map((o) => o.toLowerCase())).size < 4) flags.push("DUP_OPTIONS");
+    if (!["a", "b", "c", "d"].includes(key)) flags.push("BAD_KEY");
+    const check = checkAnswer(q.calc ?? null, options["abcd".indexOf(correct)] ?? "");
+    if (check === "mismatch") flags.push("CALC_MISMATCH");
+    const idx = Math.round(Number(q.chapter ?? 1)) - 1;
+    const standard = (["board", "admission", "csca"].includes(String(q.standard)) ? q.standard : std) as AiDraft["standard"];
+    return {
+      body: q.body.trim(), options, correct, explanation: (q.explanation ?? "").trim(), standard,
+      chapter_id: ch[idx]?.id ?? ch[0]?.id ?? chapterIds[0], difficulty: Math.min(5, Math.max(1, Math.round(Number(q.difficulty ?? 3)))),
+      check, flags,
+    };
+  }).filter((d) => d.body && d.options.length === 4 && d.chapter_id);
+
+  return { ok: true, drafts, model: res.model };
+}
+
+const Save = z.array(z.object({
+  body: z.string().trim().min(1), options: z.array(z.string().trim().min(1)).length(4),
+  correct: z.enum(["a", "b", "c", "d"]), explanation: z.string(), standard: z.enum(["board", "admission", "csca"]),
+  chapter_id: z.string().uuid(), difficulty: z.number().int().min(1).max(5), flags: z.array(z.string()),
+})).min(1).max(120);
+
+/** Ticked drafts → question bank (approved: the mentor reviewed them) → appended to the quiz. */
+export async function saveAiQuestions(quizId: string, drafts: z.input<typeof Save>, model: string) {
+  await requireTeacher();
+  const p = Save.safeParse(drafts);
+  if (!p.success) return { ok: false as const, error: "INVALID" };
+  const supabase = await createClient();
+  const { data: quiz } = await supabase.from("quizzes").select("recipe").eq("id", quizId).single();
+  const lang = ((quiz?.recipe ?? {}) as Recipe).lang ?? "bn";
+
+  const { data: rows, error } = await supabase.from("questions").insert(p.data.map((d) => ({
+    body: d.body, format: "mcq", lang, chapter_id: d.chapter_id, standard: d.standard, difficulty: d.difficulty,
+    options: (["a", "b", "c", "d"] as const).map((key, i) => ({ key, text: d.options[i] })),
+    ai_generated: true, ai_flags: d.flags.length ? d.flags : null, source_note: `AI · ${model}`,
+    review_status: "approved",
+  }))).select("id");
+  if (error || !rows) return { ok: false as const, error: error?.message ?? "error" };
+
+  await supabase.from("question_keys").insert(rows.map((r, i) => ({
+    question_id: r.id, correct: [p.data[i].correct], explanation: p.data[i].explanation || null,
+  })));
+  const { data: last } = await supabase.from("quiz_questions").select("position").eq("quiz_id", quizId)
+    .order("position", { ascending: false }).limit(1);
+  let pos = (last?.[0]?.position ?? -1) + 1;
+  await supabase.from("quiz_questions").insert(rows.map((r) => ({ quiz_id: quizId, question_id: r.id, position: pos++ })));
+
+  revalidatePath(`/teacher/quizzes/${quizId}`);
+  revalidatePath("/teacher/questions");
+  return { ok: true as const, added: rows.length };
+}
