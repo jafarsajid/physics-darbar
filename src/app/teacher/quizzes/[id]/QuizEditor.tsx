@@ -236,31 +236,45 @@ function AiTab({ lang, quizId, context, qLang }: { lang: Lang; quizId: string; c
   const t = translator(lang);
   const toast = useToast();
   const [prompt, setPrompt] = useState("");
-  const [files, setFiles] = useState<{ name: string; type: string; data: string; size: number }[]>([]);
+  const [files, setFiles] = useState<{ name: string; type: string; data: string; size: number; preview?: string }[]>([]);
   const [busy, startGen] = useTransition();
   const [saving, startSave] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ drafts: AiDraft[]; model: string } | null>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [open, setOpen] = useState<number | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   const errText = (e: string) => {
     const k = `ai.err.${e}` as Key;
     return t(k) !== k ? t(k) : `${t("ai.err.other")}: ${e}`;
   };
 
-  async function addFiles(list: FileList | null) {
-    if (!list) return;
-    const next = [...files];
-    for (const f of Array.from(list).slice(0, 3 - files.length)) {
-      const data = await new Promise<string>((res) => {
-        const r = new FileReader();
-        r.onload = () => res(String(r.result).split(",")[1] ?? "");
-        r.readAsDataURL(f);
-      });
-      next.push({ name: f.name, type: f.type, data, size: f.size });
+  /** Screenshots are shrunk in the browser (max 1600px, JPEG) so many fit in one request. */
+  async function prepare(f: File) {
+    if (f.type === "application/pdf") {
+      const data = await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] ?? ""); r.readAsDataURL(f); });
+      return { name: f.name, type: f.type, data, size: data.length };
     }
-    if (next.reduce((s, f) => s + f.size, 0) > 3 * 1024 * 1024) { toast(t("ai.fileTooBig"), { tone: "warn" }); return; }
+    const bmp = await createImageBitmap(f);
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(bmp, 0, 0, c.width, c.height);
+    const url = c.toDataURL("image/jpeg", 0.85);
+    const data = url.split(",")[1] ?? "";
+    return { name: f.name || "screenshot.jpg", type: "image/jpeg", data, size: data.length, preview: url };
+  }
+
+  async function addFiles(list: FileList | File[] | null) {
+    const incoming = Array.from(list ?? []).filter((f) => /^image\//.test(f.type) || f.type === "application/pdf");
+    if (!incoming.length) return;
+    const room = 8 - files.length;
+    const ready = await Promise.all(incoming.slice(0, room).map(prepare));
+    const next = [...files, ...ready];
+    if (next.reduce((n, f) => n + f.size, 0) > 4_200_000) { toast(t("ai.fileTooBig"), { tone: "warn" }); return; }
     setFiles(next);
   }
 
@@ -280,7 +294,7 @@ function AiTab({ lang, quizId, context, qLang }: { lang: Lang; quizId: string; c
     const chosen = result.drafts.filter((_, i) => picked.has(i));
     if (!chosen.length) return;
     startSave(async () => {
-      const r = await saveAiQuestions(quizId, chosen.map((d) => ({ body: d.body, options: d.options, correct: d.correct, explanation: d.explanation, standard: d.standard, chapter_id: d.chapter_id, difficulty: d.difficulty, flags: d.flags })), result.model);
+      const r = await saveAiQuestions(quizId, chosen.map((d) => ({ body: d.body, options: d.options, correct: d.correct, explanation: d.explanation, standard: d.standard, chapter_id: d.chapter_id, difficulty: d.difficulty, flags: d.flags, source: d.source })), result.model);
       if (!r.ok) { toast(r.error, { tone: "danger" }); return; }
       toast(`${num(r.added, lang)}${t("ai.added")}`);
       const left = result.drafts.filter((_, i) => !picked.has(i));
@@ -295,24 +309,43 @@ function AiTab({ lang, quizId, context, qLang }: { lang: Lang; quizId: string; c
       <div className="flex flex-wrap gap-1.5">
         {context.map((c) => <span key={c} className="chip !min-h-[28px] !py-0 text-xs" data-active="true">{c}</span>)}
       </div>
-      <textarea rows={4} className="input" placeholder={t("qb.aiPh")} value={prompt} onChange={(e) => setPrompt(e.target.value)}
-        onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); generate(); } }} />
+      <div className={`rounded-[var(--radius-control)] border transition-colors ${dragging ? "border-accent bg-accent-soft" : "border-border bg-surface-2"}`}
+        onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
+        onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); }}>
+        <textarea rows={4} className="block w-full resize-y bg-transparent px-3 py-2.5 outline-none" placeholder={t("qb.aiPh")} value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          onPaste={(e) => { const imgs = Array.from(e.clipboardData.files); if (imgs.length) { e.preventDefault(); addFiles(imgs); } }}
+          onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); generate(); } }} />
+        {files.length > 0 && (
+          <div className="flex flex-wrap gap-2 px-3 pb-3">
+            {files.map((f, i) => (
+              <div key={i} className="relative">
+                {f.preview
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={f.preview} alt={f.name} className="h-16 w-16 rounded-lg border border-border object-cover" />
+                  : <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-border text-xs text-muted">PDF</div>}
+                <button type="button" aria-label="remove" onClick={() => setFiles(files.filter((_, j) => j !== i))}
+                  className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-text text-bg"><X size={12} /></button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <p className="t-small -mt-1 text-muted">{t("ai.pasteHint")}</p>
       {files.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {files.map((f, i) => (
-            <span key={i} className="chip text-xs" data-active="true">{f.name}
-              <button type="button" aria-label="remove" onClick={() => setFiles(files.filter((_, j) => j !== i))}><X size={13} /></button></span>
-          ))}
+          <button type="button" className="chip text-xs" onClick={() => setPrompt(t("ai.qExtract"))}>{t("ai.qExtract")}</button>
+          <button type="button" className="chip text-xs" onClick={() => setPrompt(t("ai.qLike"))}>{t("ai.qLike")}</button>
         </div>
       )}
       <div className="flex items-center gap-2">
         <label className="btn-ghost btn-sm cursor-pointer" title={t("ai.fileHint")}>
           <Paperclip size={15} />{t("qb.attach")}
-          <input type="file" hidden multiple accept="image/png,image/jpeg,image/webp,application/pdf"
+          <input type="file" hidden multiple accept="image/*,application/pdf"
             onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         </label>
         <span className="flex-1" />
-        <button type="button" className="btn btn-sm" disabled={busy || !prompt.trim()} onClick={generate}>
+        <button type="button" className="btn btn-sm" disabled={busy || (!prompt.trim() && files.length === 0)} onClick={generate}>
           {busy ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}{result ? t("ai.again") : t("qb.aiGo")}
         </button>
       </div>
@@ -354,6 +387,7 @@ function AiTab({ lang, quizId, context, qLang }: { lang: Lang; quizId: string; c
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 text-xs">
                         <span className="rounded-full bg-surface-2 px-2 leading-6 text-muted">{t(STD_KEY[d.standard] ?? "std.board")}</span>
+                        {d.source && <span className="rounded-full border border-accent/50 px-2 leading-6 text-accent">{d.source}</span>}
                         {d.check === "match" && <span className="rounded-full bg-ok/15 px-2 leading-6 text-ok">✓ {t("ai.calcOk")}</span>}
                         {d.flags.includes("CALC_MISMATCH") && <span className="rounded-full bg-danger/15 px-2 leading-6 text-danger">⚠ {t("ai.calcBad")}</span>}
                         {d.flags.includes("DUP_OPTIONS") && <span className="rounded-full bg-warn/15 px-2 leading-6 text-warn">⚠ {t("ai.dupOptions")}</span>}

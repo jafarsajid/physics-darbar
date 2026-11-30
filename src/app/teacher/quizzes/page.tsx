@@ -28,7 +28,7 @@ export default async function QuizzesPage({ searchParams }: { searchParams: Prom
 
   return (
     <div>
-      <PageHeader title={t("qb.title")} description={t("qb.sub")}
+      <PageHeader title={t("qb.title")}
         action={<Link href="/teacher/quizzes/new" className="btn"><Plus size={18} />{t("qb.new")}</Link>} />
 
       {all.length === 0 ? (

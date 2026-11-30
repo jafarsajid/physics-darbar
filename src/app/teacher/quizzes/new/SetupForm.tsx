@@ -138,10 +138,9 @@ export default function SetupForm({ lang, program, exams }: {
               <label className="label" htmlFor="qb-min">{t("qb.time")}</label>
               <div className="relative">
                 <input id="qb-min" type="number" inputMode="numeric" min={0} className="input num pr-20" value={minutes}
-                  onChange={(e) => setMinutes(e.target.value)} placeholder="—" />
+                  onChange={(e) => setMinutes(e.target.value)} placeholder={t("qb.noTime")} />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">{t("qb.minutes")}</span>
               </div>
-              <p className="t-small mt-1 text-muted">{t("qb.timeHelp")}</p>
             </div>
           )}
           {!program && examCode && examCode !== "csca" && (
@@ -157,7 +156,6 @@ export default function SetupForm({ lang, program, exams }: {
           <label className="label" htmlFor="qb-title">{t("qb.name")}</label>
           <input id="qb-title" className="input" value={finalTitle}
             onChange={(e) => { setTitleTouched(true); setTitle(e.target.value); }} />
-          <p className="t-small mt-1 text-muted">{t("qb.nameHelp")}</p>
         </div>
       </section>
 

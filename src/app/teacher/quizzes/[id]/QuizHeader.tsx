@@ -195,8 +195,7 @@ function EditPanel({ open, onClose, lang, quiz }: {
           <input id="ed-t" className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
         {kind !== "practice" && (
           <div><label className="label" htmlFor="ed-m">{t("qb.time")} ({t("qb.minutes")})</label>
-            <input id="ed-m" type="number" min={0} className="input num" value={minutes} placeholder="—" onChange={(e) => setMinutes(e.target.value)} />
-            <p className="t-small mt-1 text-muted">{t("qb.timeHelp")}</p></div>
+            <input id="ed-m" type="number" min={0} className="input num" value={minutes} placeholder={t("qb.noTime")} onChange={(e) => setMinutes(e.target.value)} /></div>
         )}
       </div>
     </SlideOver>

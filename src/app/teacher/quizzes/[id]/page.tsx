@@ -76,9 +76,9 @@ export default async function QuizPage({ params, searchParams }: {
   const nAssign = (assignments ?? []).length;
   const nResults = (attempts ?? []).length;
   const tabs = [
-    { key: "questions", label: `${t("qb.tabQuestions")} · ${num(items.length, lang)}` },
-    { key: "given", label: `${t("qb.tabGiven")} · ${num(nAssign, lang)}` },
-    { key: "results", label: `${t("qb.tabResults")} · ${num(nResults, lang)}` },
+    { key: "questions", label: t("qb.tabQuestions"), n: items.length },
+    { key: "given", label: t("qb.tabGiven"), n: nAssign },
+    { key: "results", label: t("qb.tabResults"), n: nResults },
   ];
 
   return (
@@ -92,6 +92,7 @@ export default async function QuizPage({ params, searchParams }: {
           <Link key={tb.key} href={`/teacher/quizzes/${id}${tb.key === "questions" ? "" : `?tab=${tb.key}`}`} scroll={false}
             className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm ${tab === tb.key ? "border-accent font-semibold text-text" : "border-transparent text-muted hover:text-text"}`}>
             {tb.label}
+            {tb.n > 0 && <span className="num ml-1.5 rounded-full bg-surface-2 px-1.5 text-xs text-muted">{num(tb.n, lang)}</span>}
           </Link>
         ))}
       </nav>

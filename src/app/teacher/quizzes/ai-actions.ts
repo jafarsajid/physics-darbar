@@ -17,6 +17,7 @@ export type AiDraft = {
   difficulty: number;
   check: CheckResult;          // code re-check of the arithmetic
   flags: string[];             // automatic warnings
+  source: string;              // only when visible in an attached image, e.g. "ঢাকা বোর্ড ২০২৩"
 };
 
 const STANDARD_TEXT = {
@@ -35,6 +36,7 @@ const Out = z.object({
     chapter: z.coerce.number().optional(),
     difficulty: z.coerce.number().optional(),
     calc: z.string().nullable().optional(),
+    source: z.string().nullable().optional(),
   }).passthrough()).max(120),
 });
 
@@ -49,9 +51,11 @@ export async function generateForQuiz(quizId: string, instruction: string, files
   Promise<{ ok: true; drafts: AiDraft[]; model: string } | { ok: false; error: string }> {
   await requireTeacher();
   if (!geminiConfigured()) return { ok: false, error: "AI_NOT_CONFIGURED" };
-  const text = instruction.trim();
+  // Only screenshots and no words → take the questions out of them
+  const text = instruction.trim() || (files.length ? "Extract the questions from the attached images." : "");
   if (!text) return { ok: false, error: "EMPTY" };
-  if (files.length > 3 || files.some((f) => f.data.length > 4_500_000 || !/^(image\/(png|jpeg|webp)|application\/pdf)$/.test(f.type))) {
+  const total = files.reduce((n, f) => n + f.data.length, 0);
+  if (files.length > 8 || total > 4_300_000 || files.some((f) => !/^(image\/(png|jpeg|webp)|application\/pdf)$/.test(f.type))) {
     return { ok: false, error: "FILE" };
   }
 
@@ -90,8 +94,10 @@ export async function generateForQuiz(quizId: string, instruction: string, files
     `Exactly 4 options, one correct. Distractors must be plausible (typical mistakes: wrong formula, missing factor 2, degree/radian, unit slip).`,
     `Never claim a question is from a real board or university exam paper, never write a board name or year. These are original "board-style" questions.`,
     `For a numerical answer, give "calc": a plain arithmetic expression that evaluates to the correct option's number, using + - * / ^ ( ) sqrt sin cos tan (degrees) pi, numbers only, no units, no variables. Otherwise "calc": null.`,
+    `Attached images/PDFs may be screenshots of questions, a type list or notes. If the mentor asks to take/copy/extract the questions from them, transcribe each question and its options faithfully (fix only obvious scan errors, keep the original numbers), work out the correct answer yourself and write the explanation. If he asks for questions "like these", write new ones of the same type with different numbers and contexts.`,
+    `"source": only for a transcribed question whose exam/board/year is printed in the image (e.g. "ঢাকা বোর্ড ২০২৩", "BUET 2022"); otherwise null. Never guess a source.`,
     `"standard" is one of "board", "admission", "csca". "difficulty" is 1–5.`,
-    `Return only JSON: {"questions":[{"body":"","options":["","","",""],"correct":"a|b|c|d","explanation":"","standard":"","chapter":1,"difficulty":3,"calc":null}]}`,
+    `Return only JSON: {"questions":[{"body":"","options":["","","",""],"correct":"a|b|c|d","explanation":"","standard":"","chapter":1,"difficulty":3,"calc":null,"source":null}]}`,
   ].join("\n");
 
   const parts: GeminiPart[] = [
@@ -124,7 +130,7 @@ export async function generateForQuiz(quizId: string, instruction: string, files
     return {
       body: q.body.trim(), options, correct, explanation: (q.explanation ?? "").trim(), standard,
       chapter_id: ch[idx]?.id ?? ch[0]?.id ?? chapterIds[0], difficulty: Math.min(5, Math.max(1, Math.round(Number(q.difficulty ?? 3)))),
-      check, flags,
+      check, flags, source: (q.source ?? "").trim().slice(0, 80),
     };
   }).filter((d) => d.body && d.options.length === 4 && d.chapter_id);
 
@@ -135,6 +141,7 @@ const Save = z.array(z.object({
   body: z.string().trim().min(1), options: z.array(z.string().trim().min(1)).length(4),
   correct: z.enum(["a", "b", "c", "d"]), explanation: z.string(), standard: z.enum(["board", "admission", "csca"]),
   chapter_id: z.string().uuid(), difficulty: z.number().int().min(1).max(5), flags: z.array(z.string()),
+  source: z.string().max(80).optional().default(""),
 })).min(1).max(120);
 
 /** Ticked drafts → question bank (approved: the mentor reviewed them) → appended to the quiz. */
@@ -150,6 +157,7 @@ export async function saveAiQuestions(quizId: string, drafts: z.input<typeof Sav
     body: d.body, format: "mcq", lang, chapter_id: d.chapter_id, standard: d.standard, difficulty: d.difficulty,
     options: (["a", "b", "c", "d"] as const).map((key, i) => ({ key, text: d.options[i] })),
     ai_generated: true, ai_flags: d.flags.length ? d.flags : null, source_note: `AI · ${model}`,
+    source_exam: d.source || null,
     review_status: "approved",
   }))).select("id");
   if (error || !rows) return { ok: false as const, error: error?.message ?? "error" };
