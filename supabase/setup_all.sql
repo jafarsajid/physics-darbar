@@ -1,6 +1,6 @@
--- ALL-IN-ONE setup for a NEW Supabase project: paste once into SQL Editor and Run.
+-- Physics Darbar: whole database in one file (all migrations in order). Generated 2026-11-30.
 
--- ===== supabase/migrations/0001_schema.sql =====
+-- ═════ 0001_schema.sql
 -- Physics Darbar: core schema
 -- Run once in Supabase SQL editor (or `supabase db push`).
 -- Principle: students never read question keys directly. Quizzes are served
@@ -450,7 +450,7 @@ create policy my_events on events for select using (
 -- questions (without keys) from the server while an attempt is open, and
 -- explanations only after submitting.
 
--- ===== supabase/migrations/0002_seed_syllabus.sql =====
+-- ═════ 0002_seed_syllabus.sql
 -- HSC Physics syllabus map — DRAFT (chapters + main topics, bn/en)
 -- Teacher reviews and edits from the panel. Formulas and question types are
 -- added per topic later (AI draft → teacher approval).
@@ -634,7 +634,7 @@ from (values
 join subjects s on s.code = t.code
 join chapters ch on ch.subject_id = s.id and ch.number = t.ch_no;
 
--- ===== supabase/migrations/0003_subjects.sql =====
+-- ═════ 0003_subjects.sql
 -- Subjects are data, not code: adding Chemistry later = inserting rows here.
 alter table subjects add column discipline text not null default 'physics';  -- physics | math | ict | chemistry | …
 alter table subjects add column discipline_bn text;
@@ -688,7 +688,7 @@ from (values
 ) as c(code, number, name_bn, name_en)
 join subjects s on s.code = c.code;
 
--- ===== supabase/migrations/0004_private_helpers.sql =====
+-- ═════ 0004_private_helpers.sql
 -- Keep RLS helper functions out of the public API (not callable via /rest/v1/rpc)
 create schema if not exists private;
 alter function public.is_teacher() set schema private;
@@ -699,7 +699,7 @@ grant usage on schema private to authenticated;
 grant execute on function private.is_teacher() to authenticated;
 grant execute on function private.my_batch_ids() to authenticated;
 
--- ===== supabase/migrations/0005_csca.sql =====
+-- ═════ 0005_csca.sql
 -- CSCA (China Scholastic Competency Assessment) — Mathematics & Physics.
 -- Structure follows the official 2025 syllabus outline (48 single-answer MCQs, 60 min, 100 marks each).
 alter table subjects add column exam text not null default 'hsc';   -- hsc | csca | …
@@ -761,7 +761,7 @@ from (values
 join subjects s on s.code = t.code
 join chapters ch on ch.subject_id = s.id and ch.number = t.ch_no;
 
--- ===== supabase/migrations/0006_starter_questions.sql =====
+-- ═════ 0006_starter_questions.sql
 -- Starter MCQs for testing the quiz flow. Written by Claude (AI), numeric answers checked by code.
 -- They are marked ai_generated + draft: they appear in the bank as "needs review" and are NOT
 -- used in quizzes until the mentor approves them. They are not past board questions.
@@ -852,7 +852,7 @@ select pg_temp.add_mcq('csca_phy',4,'en','csca','standard',2,'The critical angle
 select pg_temp.add_mcq('csca_phy',5,'en','csca','standard',1,'In the photoelectric effect, if the light frequency is below the threshold frequency, then','no electrons are emitted, however bright the light','fewer electrons are emitted','electrons are emitted with lower speed','emission starts after a delay','a','Each photon has energy $hf$; below threshold $hf$ is less than the work function, so no electron escapes regardless of intensity.');
 select pg_temp.add_mcq('csca_phy',5,'en','csca','standard',1,'After three half-lives, what fraction of a radioactive sample remains?','$1/8$','$1/3$','$1/6$','$1/9$','a','$(1/2)^3 = 1/8$.');
 
--- ===== supabase/migrations/0007_csca_chemistry.sql =====
+-- ═════ 0007_csca_chemistry.sql
 -- CSCA Chemistry (official 2025 syllabus outline; 48 single-answer MCQs, 60 min, 100 marks)
 insert into subjects (code, name_bn, name_en, position, discipline, discipline_bn, exam) values
   ('csca_chem', 'CSCA রসায়ন', 'CSCA Chemistry', 12, 'chemistry', 'রসায়ন', 'csca');
@@ -891,7 +891,7 @@ from (values
 join subjects s on s.code = t.code
 join chapters ch on ch.subject_id = s.id and ch.number = t.ch_no;
 
--- ===== supabase/migrations/0008_csca_chem_starters.sql =====
+-- ═════ 0008_csca_chem_starters.sql
 -- A few starter CSCA Chemistry MCQs (AI-written, drafts awaiting mentor review)
 create function pg_temp.add_mcq(
   p_subject text, p_chapter int, p_lang medium, p_standard q_standard, p_novelty q_novelty, p_diff int,
@@ -915,3 +915,434 @@ select pg_temp.add_mcq('csca_chem',1,'en','csca','standard',1,'How many moles ar
 select pg_temp.add_mcq('csca_chem',2,'en','csca','standard',2,'Which of these is a redox reaction?','$\text{Zn} + \text{CuSO}_4 \rightarrow \text{ZnSO}_4 + \text{Cu}$','$\text{NaCl} + \text{AgNO}_3 \rightarrow \text{AgCl} + \text{NaNO}_3$','$\text{HCl} + \text{NaOH} \rightarrow \text{NaCl} + \text{H}_2\text{O}$','$\text{CaCO}_3 \rightarrow \text{CaO} + \text{CO}_2$','a','Zn goes from oxidation state $0$ to $+2$ (oxidised) and Cu from $+2$ to $0$ (reduced). The others keep every oxidation state unchanged.');
 select pg_temp.add_mcq('csca_chem',3,'en','csca','standard',2,'For $\text{N}_2(g) + 3\text{H}_2(g) \rightleftharpoons 2\text{NH}_3(g)$, increasing the pressure shifts the equilibrium','to the right','to the left','nowhere','first left, then right','a','Le Chatelier: higher pressure favours the side with fewer gas moles — $2$ on the right versus $4$ on the left.');
 select pg_temp.add_mcq('csca_chem',4,'en','csca','standard',1,'Which gas turns limewater milky?','$\text{CO}_2$','$\text{O}_2$','$\text{H}_2$','$\text{N}_2$','a','$\text{CO}_2 + \text{Ca(OH)}_2 \rightarrow \text{CaCO}_3\!\downarrow + \text{H}_2\text{O}$; the insoluble $\text{CaCO}_3$ makes it milky.');
+
+-- ═════ 0009_programs.sql
+-- Programs: the context everything hangs off.
+-- category → exam → session (exam year) → version (medium) → subjects
+create type program_category as enum ('academic', 'admission', 'scholarship');
+
+-- Catalogue of exams. New exams (e.g. another scholarship test) = one new row.
+create table exams (
+  code               text primary key,                 -- ssc | hsc | engineering | varsity | csca
+  category           program_category not null,
+  name_bn            text not null,
+  name_en            text not null,
+  syllabus_exam      text not null,                    -- which subjects.exam to draw chapters from
+  question_standard  q_standard not null,              -- default question level for this exam
+  position           int not null default 0,
+  is_active          boolean not null default true
+);
+
+insert into exams (code, category, name_bn, name_en, syllabus_exam, question_standard, position) values
+  ('ssc',         'academic',    'এসএসসি',                    'SSC',                      'ssc',  'board',     1),
+  ('hsc',         'academic',    'এইচএসসি',                   'HSC',                      'hsc',  'board',     2),
+  ('engineering', 'admission',   'ইঞ্জিনিয়ারিং ভর্তি',          'Engineering admission',    'hsc',  'admission', 3),
+  ('varsity',     'admission',   'ভার্সিটি ভর্তি (ক-ইউনিট)',     'University admission (Ka unit)', 'hsc', 'admission', 4),
+  ('csca',        'scholarship', 'CSCA',                       'CSCA',                     'csca', 'csca',      5);
+
+-- A program = exam + session year + version, e.g. "HSC-28 · বাংলা"
+create table programs (
+  id            uuid primary key default gen_random_uuid(),
+  exam_code     text not null references exams(code),
+  session_year  int  not null check (session_year between 2020 and 2100),
+  medium        medium not null,
+  is_archived   boolean not null default false,
+  created_at    timestamptz not null default now(),
+  unique (exam_code, session_year, medium)
+);
+
+alter table batches add column program_id uuid references programs(id) on delete set null;
+
+-- Which program(s) a student is in, and which subjects they take with you in each
+create table enrollments (
+  student_id  uuid not null references profiles(id) on delete cascade,
+  program_id  uuid not null references programs(id) on delete cascade,
+  subject_id  uuid not null references subjects(id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (student_id, program_id, subject_id)
+);
+create index on enrollments (program_id);
+
+alter table exams       enable row level security;
+alter table programs    enable row level security;
+alter table enrollments enable row level security;
+
+create policy teacher_all on exams       for all using (private.is_teacher()) with check (private.is_teacher());
+create policy teacher_all on programs    for all using (private.is_teacher()) with check (private.is_teacher());
+create policy teacher_all on enrollments for all using (private.is_teacher()) with check (private.is_teacher());
+
+create policy read_exams on exams for select using (auth.uid() is not null);
+create policy my_programs on programs for select using (
+  id in (select program_id from enrollments where student_id = auth.uid())
+  or id in (select b.program_id from batches b where b.id in (select private.my_batch_ids()))
+);
+create policy my_enrollments on enrollments for select using (student_id = auth.uid());
+
+-- ═════ 0010_topic_notes.sql
+-- Topic notes: the "smart elder brother" explanation for each topic, per language.
+-- Body is markdown with $math$ and simulation shortcodes like  ::sim[projectile]
+create table topic_notes (
+  id          uuid primary key default gen_random_uuid(),
+  topic_id    uuid not null references topics(id) on delete cascade,
+  lang        medium not null,
+  body        text not null,
+  is_published boolean not null default true,
+  ai_generated boolean not null default false,
+  updated_at  timestamptz not null default now(),
+  unique (topic_id, lang)
+);
+
+-- Subjects a student studies: from enrollments and from their batches
+create or replace function private.my_subject_ids() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select subject_id from enrollments where student_id = auth.uid()
+  union
+  select bs.subject_id from batch_subjects bs where bs.batch_id in (select private.my_batch_ids());
+$$;
+revoke all on function private.my_subject_ids() from public, anon;
+grant execute on function private.my_subject_ids() to authenticated;
+
+alter table topic_notes enable row level security;
+create policy teacher_all on topic_notes for all using (private.is_teacher()) with check (private.is_teacher());
+create policy my_notes on topic_notes for select using (
+  is_published and exists (
+    select 1 from topics t join chapters c on c.id = t.chapter_id
+    where t.id = topic_notes.topic_id and c.subject_id in (select private.my_subject_ids())
+  )
+);
+
+-- Announcements can target a whole program (e.g. everyone in HSC-28 · Bangla)
+alter table announcements add column target_program_id uuid references programs(id) on delete cascade;
+drop policy if exists my_announcements on announcements;
+create policy my_announcements on announcements for select using (
+  (target_batch_id is null and target_student_id is null and target_program_id is null)
+  or target_student_id = auth.uid()
+  or target_batch_id in (select private.my_batch_ids())
+  or target_program_id in (select program_id from enrollments where student_id = auth.uid())
+);
+
+-- Events can target a program too
+alter table events add column program_id uuid references programs(id) on delete cascade;
+drop policy if exists my_events on events;
+create policy my_events on events for select using (
+  (batch_id is null and student_id is null and program_id is null)
+  or student_id = auth.uid()
+  or batch_id in (select private.my_batch_ids())
+  or program_id in (select program_id from enrollments where student_id = auth.uid())
+);
+
+-- ═════ 0011_content_kinematics.sql
+-- Content: HSC Physics 1st paper, Chapter 3 (Kinematics) in Bangla + CSCA Kinematics in English.
+-- Written by Claude in the mentor's style: real-life example → concept → formulas → question types → traps.
+-- Numbers in worked examples were checked by code.
+
+create function pg_temp.note(p_subject text, p_ch int, p_pos int, p_lang medium, p_body text) returns void
+language plpgsql as $f$
+declare tid uuid;
+begin
+  select t.id into tid from topics t join chapters c on c.id = t.chapter_id join subjects s on s.id = c.subject_id
+   where s.code = p_subject and c.number = p_ch and t.position = p_pos;
+  if tid is null then raise exception 'topic not found % % %', p_subject, p_ch, p_pos; end if;
+  insert into topic_notes (topic_id, lang, body, ai_generated) values (tid, p_lang, p_body, true)
+  on conflict (topic_id, lang) do update set body = excluded.body, updated_at = now();
+end $f$;
+
+-- ───────────── ৩.১ অবস্থান, সরণ, বেগ ও ত্বরণ
+select pg_temp.note('phy1', 3, 1, 'bn', $note$
+## বাস্তব উদাহরণ দিয়ে শুরু
+তুমি বাসা থেকে রিকশায় করে কলেজে গেলে। রিকশা গলি ঘুরে ঘুরে মোট **৩ কিমি** চালাল, কিন্তু ম্যাপে বাসা থেকে কলেজ সোজা লাইনে মাত্র **২ কিমি**। প্রথমটা **দূরত্ব**, দ্বিতীয়টা **সরণ**।
+
+আবার কলেজ শেষে একই পথে বাসায় ফিরলে দূরত্ব হলো ৬ কিমি, কিন্তু সরণ **শূন্য**। কারণ তুমি যেখান থেকে শুরু করেছিলে, সেখানেই ফিরে এসেছ।
+
+## ধারণা
+- **অবস্থান** ($\vec r$): একটা নির্দিষ্ট বিন্দু (মূলবিন্দু) থেকে বস্তু কোথায় আছে।
+- **সরণ** ($\Delta\vec r$): শুরু থেকে শেষ বিন্দু পর্যন্ত সোজা তীর। ভেক্টর, পথের উপর নির্ভর করে না।
+- **দূরত্ব**: আসলে কতটা পথ গেছ। স্কেলার, কখনো ঋণাত্মক হয় না।
+- **বেগ** = সরণের হার; **দ্রুতি** = দূরত্বের হার।
+- **ত্বরণ** = বেগের পরিবর্তনের হার। ব্রেক কষলে ত্বরণ গতির উল্টো দিকে, তাকে **মন্দন** বলি।
+
+> মনে রাখার কৌশল: যা **কোথায় গেলে** বলে তা সরণ; যা **কতটা হাঁটলে** বলে তা দূরত্ব।
+
+## মূল সূত্র
+$$\bar v = \frac{\Delta \vec r}{\Delta t}, \qquad \vec v = \frac{d\vec r}{dt}, \qquad \vec a = \frac{d\vec v}{dt} = \frac{d^2\vec r}{dt^2}$$
+
+গড় দ্রুতি $= \dfrac{\text{মোট দূরত্ব}}{\text{মোট সময়}}$, গড় বেগ $= \dfrac{\text{মোট সরণ}}{\text{মোট সময়}}$। দুটো সমান হয় শুধু তখন, যখন বস্তু সোজা এক দিকে চলে।
+
+## বোর্ডে প্রশ্ন যেভাবে আসে
+1. **অবস্থান ফাংশন থেকে বেগ-ত্বরণ:** $x = 3t^2 + 2t$ দেওয়া থাকলে অন্তরীকরণ করো: $v = 6t + 2$, $a = 6$।
+2. **গড় দ্রুতি বনাম গড় বেগ:** বৃত্তের অর্ধেক বা পুরো এক চক্কর ঘোরার প্রশ্ন। পুরো চক্করে সরণ শূন্য, তাই গড় বেগও শূন্য।
+3. **যাওয়া-আসার গড় দ্রুতি:** $v_1$ বেগে গিয়ে $v_2$ বেগে ফিরলে গড় দ্রুতি $\dfrac{2v_1v_2}{v_1+v_2}$, সাধারণ গড় $\dfrac{v_1+v_2}{2}$ না।
+
+## সাধারণ ভুল
+- গড় দ্রুতি বের করতে দুই দ্রুতির সাধারণ গড় নেওয়া।
+- "ত্বরণ ঋণাত্মক মানে বস্তু থেমে যাচ্ছে" ভাবা। ঋণাত্মক ত্বরণ শুধু দিক বোঝায়। বেগও ঋণাত্মক হলে বস্তু আসলে আরও জোরে চলছে।
+
+## নিজে যাচাই করো
+৬০ km/h বেগে গিয়ে ৪০ km/h বেগে একই পথে ফিরলে গড় দ্রুতি কত? **উত্তর:** $\dfrac{2 \times 60 \times 40}{100} = 48$ km/h (৫০ না!)।
+$note$);
+
+-- ───────────── ৩.২ সমত্বরণে গতির সমীকরণ
+select pg_temp.note('phy1', 3, 2, 'bn', $note$
+## বাস্তব উদাহরণ দিয়ে শুরু
+বাস স্টপ থেকে একটা বাস স্থির অবস্থা থেকে ছাড়ল, প্রতি সেকেন্ডে বেগ $2\,\text{m s}^{-1}$ করে বাড়ছে। ১০ সেকেন্ড পরে বেগ কত, আর কতটা পথ গেল? এই প্রশ্নের উত্তর দেয় সমত্বরণের তিন সমীকরণ।
+
+উত্তর: $v = 0 + 2 \times 10 = 20\,\text{m s}^{-1}$ (প্রায় 72 km/h), আর $s = \tfrac12 \times 2 \times 10^2 = 100\,\text{m}$।
+
+## ধারণা
+ত্বরণ **ধ্রুব** থাকলে (সমান সময়ে বেগ সমান পরিমাণ বাড়ে বা কমে) গতিকে পাঁচটা রাশি দিয়ে পুরো বর্ণনা করা যায়: $u, v, a, s, t$। যেকোনো তিনটা জানলে বাকি দুইটা বের হয়।
+
+## মূল সূত্র ও উৎপত্তি
+$v$–$t$ লেখচিত্র একটা সরলরেখা, যার ঢাল $a$:
+$$v = u + at$$
+লেখচিত্রের নিচের ক্ষেত্রফল = সরণ (একটা ট্রাপিজিয়াম):
+$$s = \frac{u+v}{2}\,t = ut + \tfrac12 at^2$$
+প্রথম দুই সমীকরণ থেকে $t$ বাদ দিলে:
+$$v^2 = u^2 + 2as$$
+$n$-তম সেকেন্ডে অতিক্রান্ত দূরত্ব:
+$$s_n = u + \frac{a}{2}(2n-1)$$
+
+## কোন সূত্র কখন? (টাইপ বাছাইয়ের কৌশল)
+- প্রশ্নে **সময় নেই** → $v^2 = u^2 + 2as$
+- **শেষ বেগ নেই** → $s = ut + \tfrac12 at^2$
+- **সরণ নেই** → $v = u + at$
+- "**অমুক তম সেকেন্ডে**" → $s_n$ সূত্র
+
+## বোর্ডে প্রশ্ন যেভাবে আসে
+1. **ব্রেক কষার প্রশ্ন:** $20\,\text{m s}^{-1}$ বেগের গাড়ি $5\,\text{m s}^{-2}$ মন্দনে থামলে কতদূর যাবে? $0 = 20^2 - 2(5)s \Rightarrow s = 40\,\text{m}$।
+2. **$n$-তম সেকেন্ড:** স্থির থেকে $2\,\text{m s}^{-2}$ ত্বরণে ৫ম সেকেন্ডে দূরত্ব $= 0 + 1 \times 9 = 9\,\text{m}$।
+3. **দুই গাড়ির দৌড় বা ধরাধরি:** দুইজনের $s$ সমান বসিয়ে $t$ বের করা।
+4. **গ ও ঘ-তে "যুক্তিসহ মতামত":** যেমন চালক কি সময়মতো থামতে পারবে? থামার দূরত্ব আর সামনের বাধার দূরত্ব তুলনা করো।
+
+## সাধারণ ভুল
+- মন্দনকে ঋণাত্মক না ধরা। ব্রেক মানে $a$ ঋণাত্মক।
+- একক না মেলানো: km/h থেকে m/s করতে $\times \dfrac{5}{18}$।
+- সমীকরণগুলো শুধু **ধ্রুব ত্বরণে** খাটে।
+
+## নিজে যাচাই করো
+72 km/h বেগের মোটরসাইকেল ৪ সেকেন্ডে থামল। মন্দন কত? **উত্তর:** $72 \times \tfrac{5}{18} = 20\,\text{m s}^{-1}$, $a = \dfrac{0-20}{4} = -5\,\text{m s}^{-2}$।
+$note$);
+
+-- ───────────── ৩.৩ পড়ন্ত বস্তু
+select pg_temp.note('phy1', 3, 3, 'bn', $note$
+## বাস্তব উদাহরণ দিয়ে শুরু
+ছাদ থেকে হাত ফসকে একটা মোবাইল পড়ে গেল। ৩ সেকেন্ড পরে মাটিতে পড়ল। ছাদ কত উঁচু, আর মাটিতে পড়ার মুহূর্তে বেগ কত?
+
+$h = \tfrac12 g t^2 = \tfrac12 \times 9.8 \times 9 = 44.1\,\text{m}$ (প্রায় ১৪–১৫ তলা!), $v = gt = 29.4\,\text{m s}^{-1}$।
+
+## ধারণা
+বাতাসের বাধা উপেক্ষা করলে সব বস্তু, ভারী বা হালকা, একই ত্বরণে পড়ে: $g \approx 9.8\,\text{m s}^{-2}$। গ্যালিলিও এটাই দেখিয়েছিলেন। পালক আস্তে পড়ে শুধু বাতাসের বাধার জন্য। চাঁদে পালক আর হাতুড়ি একসাথে পড়ে।
+
+পড়ন্ত বস্তু আসলে সমত্বরণে গতিরই একটা বিশেষ রূপ, যেখানে $a = g$।
+
+## মূল সূত্র (স্থির অবস্থা থেকে ছেড়ে দিলে, $u = 0$)
+$$v = gt, \qquad h = \tfrac12 g t^2, \qquad v^2 = 2gh$$
+$n$-তম সেকেন্ডে পতন:
+$$h_n = \frac{g}{2}(2n-1)$$
+
+**খাড়া উপরে ছুড়লে** ($u$ বেগে): সর্বোচ্চ উচ্চতা $H = \dfrac{u^2}{2g}$, উঠতে সময় $t = \dfrac{u}{g}$, আর হাতে ফিরতে মোট $\dfrac{2u}{g}$।
+
+## বোর্ডে প্রশ্ন যেভাবে আসে
+1. **উচ্চতা থেকে সময় বা বেগ:** উপরের উদাহরণের মতো।
+2. **শেষ সেকেন্ডে কত পড়ল:** ৪ সেকেন্ডে পড়লে শেষ সেকেন্ডে $\dfrac{9.8}{2}(2 \times 4 - 1) = 34.3\,\text{m}$। মোট উচ্চতার অর্ধেকের বেশি পথ শুধু শেষ সেকেন্ডেই!
+3. **একটা উপরে, একটা নিচে:** একই সময়ে একটা বল উপরে ছোড়া আর আরেকটা ছেড়ে দেওয়া হলো, কখন দেখা হবে।
+4. **বেলুন বা লিফট থেকে পড়া:** বেলুন উপরে উঠছে এমন অবস্থায় পাথর ছেড়ে দিলে পাথরের আদিবেগ বেলুনের বেগের সমান, শূন্য না। এটা টুইস্টেড প্রশ্নের প্রিয় ফাঁদ।
+
+## সাধারণ ভুল
+- উপরে ছোড়ার সময় $g$-এর চিহ্ন গুলিয়ে ফেলা। উপরের দিক ধনাত্মক ধরলে $a = -g$।
+- "সর্বোচ্চ উচ্চতায় ত্বরণ শূন্য" ভাবা। ভুল! সেখানে বেগ শূন্য, কিন্তু ত্বরণ তখনও $g$, নিচের দিকে।
+
+## নিজে যাচাই করো
+$19.6\,\text{m s}^{-1}$ বেগে খাড়া উপরে ছোড়া বল কত সেকেন্ড পরে হাতে ফিরবে? **উত্তর:** $\dfrac{2 \times 19.6}{9.8} = 4\,\text{s}$।
+$note$);
+
+-- ───────────── ৩.৪ গতির লেখচিত্র
+select pg_temp.note('phy1', 3, 4, 'bn', $note$
+## বাস্তব উদাহরণ দিয়ে শুরু
+গুগল ম্যাপে তোমার যাত্রার "সময় বনাম দূরত্ব" দেখলে জ্যামে আটকে থাকার সময়টা একটা **সমান্তরাল দাগ**, আর ফাঁকা রাস্তায় **খাড়া দাগ**। লেখচিত্র এক নজরে পুরো যাত্রার গল্প বলে দেয়।
+
+## ধারণা: তিনটা প্রশ্ন সব লেখচিত্রের চাবি
+1. **ঢাল কী বোঝায়?**
+2. **নিচের ক্ষেত্রফল কী বোঝায়?**
+3. **আকৃতি কেমন** (সরল না বাঁকা)?
+
+- **$x$–$t$:** ঢাল = বেগ। সরলরেখা হলে বেগ ধ্রুব, বাঁকা (পরাবৃত্ত) হলে ত্বরণ আছে।
+- **$v$–$t$:** ঢাল = ত্বরণ, নিচের ক্ষেত্রফল = সরণ।
+- **$a$–$t$:** নিচের ক্ষেত্রফল = বেগের পরিবর্তন।
+
+::sim[motion-graph]
+
+> স্লাইডারে $a = 0$ করে দেখো: $x$–$t$ সরলরেখা হয়ে যায়, আর $v$–$t$ অনুভূমিক। এবার $u$ ঋণাত্মক আর $a$ ধনাত্মক দাও: বস্তু প্রথমে পেছনে যায়, থামে, তারপর সামনে আসে।
+
+## বোর্ডে প্রশ্ন যেভাবে আসে
+1. **$v$–$t$ লেখচিত্র দেখে মোট সরণ:** ক্ষেত্রফলকে ত্রিভুজ, আয়ত আর ট্রাপিজিয়ামে ভাগ করে যোগ করো।
+2. **কোন অংশে ত্বরণ, কোন অংশে মন্দন:** ঢালের চিহ্ন দেখো।
+3. **লেখচিত্র মেলানো (MCQ):** যেমন খাড়া উপরে ছোড়া বলের $v$–$t$ হবে নিচের দিকে নামা সরলরেখা, যেটা সময় অক্ষ কেটে যায়।
+4. **গ/ঘ:** দুই গাড়ির $v$–$t$ লেখচিত্র দিয়ে কে আগে পৌঁছাবে, তা ক্ষেত্রফল তুলনা করে বের করা।
+
+## সাধারণ ভুল
+- $x$–$t$ লেখচিত্রের নিচের ক্ষেত্রফলকে কিছু একটা ভাবা। এর কোনো ভৌত অর্থ নেই।
+- $v$–$t$-তে সময় অক্ষের নিচের ক্ষেত্রফল ঋণাত্মক সরণ। **মোট দূরত্ব** চাইলে সেটাকে ধনাত্মক ধরে যোগ করতে হয়।
+$note$);
+
+-- ───────────── ৩.৫ প্রক্ষেপণ
+select pg_temp.note('phy1', 3, 5, 'bn', $note$
+## বাস্তব উদাহরণ দিয়ে শুরু
+ক্রিকেটে ব্যাটসম্যান ছক্কা মারার সময় বল একটা সুন্দর বাঁকা পথে যায়। ফিল্ডার কোথায় দাঁড়ালে ক্যাচ ধরতে পারবে? বা ফুটবলে ফ্রি-কিকে বল কোন কোণে মারলে সবচেয়ে দূরে যাবে? সবই প্রক্ষেপণের প্রশ্ন।
+
+## ধারণা: একটা গতিকে দুইটা আলাদা গতিতে ভাঙা
+আসল চাবি একটাই: **অনুভূমিক আর উল্লম্ব গতি একে অপরের উপর নির্ভর করে না।**
+- **অনুভূমিক দিকে** কোনো বল নেই (বাতাস উপেক্ষা করলে), তাই বেগ ধ্রুব: $u\cos\theta$।
+- **উল্লম্ব দিকে** শুধু অভিকর্ষ, তাই এটা পড়ন্ত বস্তুর মতোই: আদিবেগ $u\sin\theta$, ত্বরণ $-g$।
+
+এই দুইটা মিলেই পথটা হয় পরাবৃত্ত।
+
+::sim[projectile]
+
+> সিমুলেশনে কোণ ৩০° দিয়ে "তুলনা" চালু রাখো: হলুদ পথ (৬০°) অনেক উঁচুতে ওঠে, কিন্তু ঠিক একই জায়গায় নামে! এবার কোণ ৪৫° করো, পাল্লা সবচেয়ে বেশি।
+
+## মূল সূত্র ও উৎপত্তি
+উল্লম্ব দিকে, সর্বোচ্চ বিন্দুতে উল্লম্ব বেগ শূন্য:
+$$t_{\text{শীর্ষ}} = \frac{u\sin\theta}{g}, \qquad T = \frac{2u\sin\theta}{g}$$
+$$H = \frac{u^2\sin^2\theta}{2g}$$
+অনুভূমিক দিকে, পুরো সময় $T$ ধরে ধ্রুব বেগে চলে:
+$$R = u\cos\theta \times T = \frac{u^2 \sin 2\theta}{g}$$
+সর্বোচ্চ পাল্লা $\theta = 45^\circ$-এ: $R_{\max} = \dfrac{u^2}{g}$।
+
+**অনুভূমিকভাবে নিক্ষেপ** ($h$ উচ্চতা থেকে, $u$ বেগে):
+$$t = \sqrt{\frac{2h}{g}}, \qquad x = u\sqrt{\frac{2h}{g}}$$
+
+## বোর্ডে প্রশ্ন যেভাবে আসে
+1. **$u$ আর $\theta$ দিয়ে $T, H, R$:** $u = 20\,\text{m s}^{-1}$, $\theta = 30^\circ$ হলে $T \approx 2.04\,\text{s}$, $H \approx 5.10\,\text{m}$, $R \approx 35.35\,\text{m}$।
+2. **$\theta$ আর $90^\circ - \theta$ (টুইস্টেড প্রিয়):** পাল্লা সমান, কারণ $\sin 2\theta = \sin(180^\circ - 2\theta)$।
+3. **উঁচু থেকে অনুভূমিক নিক্ষেপ:** 20 m উঁচু ছাদ থেকে $10\,\text{m s}^{-1}$ বেগে ছুড়লে বল প্রায় $2.02\,\text{s}$ পরে, প্রায় $20.2\,\text{m}$ দূরে পড়বে।
+4. **$H = R$ হলে কোণ কত:** $\tan\theta = 4$, অর্থাৎ $\theta \approx 76^\circ$।
+5. **শীর্ষবিন্দুতে বেগ:** শূন্য না! $u\cos\theta$, শুধু অনুভূমিক অংশ।
+6. **গ/ঘ:** ফিল্ডার বা দেয়াল দেওয়া থাকে, বল দেয়াল পার হবে কিনা। দেয়ালের দূরত্ব $x$-এ কত সময়ে যাবে বের করো, তারপর সেই সময়ে উচ্চতা দেয়ালের চেয়ে বেশি কিনা দেখো।
+
+## সাধারণ ভুল
+- শীর্ষবিন্দুতে বেগ শূন্য ধরা।
+- অনুভূমিক নিক্ষেপে উড্ডয়নকালের জন্য $\dfrac{2u\sin\theta}{g}$ সূত্র বসানো। সেখানে $\theta = 0$, সময় আসে শুধু উচ্চতা থেকে।
+- ক্যালকুলেটর **ডিগ্রি মোডে** না রাখা।
+
+## নিজে যাচাই করো
+কোন দুই কোণে $40\,\text{m s}^{-1}$ বেগে ছুড়লে পাল্লা সমান হবে, যদি একটা কোণ $25^\circ$ হয়? **উত্তর:** $65^\circ$।
+$note$);
+
+-- ───────────── ৩.৬ বৃত্তাকার গতি
+select pg_temp.note('phy1', 3, 6, 'bn', $note$
+## বাস্তব উদাহরণ দিয়ে শুরু
+সিলিং ফ্যান ঘুরছে। মাঝখানের কাছের অংশ আর ব্লেডের মাথা, দুটোই একই সময়ে এক চক্কর ঘোরে, অথচ মাথার অংশ অনেক বেশি পথ যায়। তাই "কত দ্রুত ঘুরছে" দুইভাবে বলা যায়: **কৌণিক বেগ** (সবার জন্য এক) আর **রৈখিক বেগ** (দূরে গেলে বেশি)।
+
+আরেকটা: গাড়ি মোড় নেওয়ার সময় তোমার শরীর বাইরের দিকে হেলে যায়। আসলে গাড়ি তোমাকে ভেতরের দিকে টানছে। সেই ভেতরের দিকের ত্বরণই **কেন্দ্রমুখী ত্বরণ**।
+
+## ধারণা
+সুষম বৃত্তাকার গতিতে দ্রুতি একই থাকে, কিন্তু **দিক প্রতি মুহূর্তে বদলায়**। দিক বদলানো মানে বেগ বদলানো, আর বেগ বদলানো মানে ত্বরণ আছে। এই ত্বরণ সবসময় **কেন্দ্রের দিকে**।
+
+## মূল সূত্র
+$$\omega = \frac{2\pi}{T} = 2\pi f, \qquad v = \omega r$$
+$$a_c = \frac{v^2}{r} = \omega^2 r$$
+rpm থেকে কৌণিক বেগ: $\omega = \dfrac{2\pi N}{60}$। যেমন ৩০০ rpm ফ্যানের $\omega \approx 31.4\,\text{rad s}^{-1}$।
+
+## বোর্ডে প্রশ্ন যেভাবে আসে
+1. **rpm থেকে $\omega$, $v$:** ফ্যান, চাকা, ঘড়ির কাঁটা।
+2. **ঘড়ির কাঁটা:** সেকেন্ডের কাঁটার $T = 60\,\text{s}$, মিনিটের কাঁটার $3600\,\text{s}$, ঘণ্টার কাঁটার $12 \times 3600\,\text{s}$। এখান থেকে কৌণিক বেগের অনুপাতের MCQ আসে।
+3. **মোড় নেওয়া গাড়ি:** $r = 50\,\text{m}$, $v = 10\,\text{m s}^{-1}$ হলে $a_c = 2\,\text{m s}^{-2}$। বলের অংশটা পরের অধ্যায়ে (কেন্দ্রমুখী বল) আসবে।
+4. **অনুপাত:** দ্রুতি দ্বিগুণ হলে $a_c$ চার গুণ। ব্যাসার্ধ দ্বিগুণ হলে (একই $v$-তে) $a_c$ অর্ধেক।
+
+## সাধারণ ভুল
+- "দ্রুতি ধ্রুব, তাই ত্বরণ শূন্য" ভাবা।
+- কেন্দ্রবিমুখী বলকে আসল বল ভাবা। মাটি থেকে দেখলে বাইরের দিকে কোনো বল নেই, শুধু জড়তা।
+- rpm-কে সরাসরি rad/s ধরে বসানো।
+$note$);
+
+-- ───────────── CSCA Physics · Mechanics · Kinematics (English)
+select pg_temp.note('csca_phy', 1, 1, 'en', $note$
+## Start with something real
+You take a bus from home. It leaves the stop from rest and speeds up by $2\,\text{m/s}$ every second. After 10 s it moves at $20\,\text{m/s}$ (about 72 km/h) and has covered $100\,\text{m}$. Kinematics is simply the language for describing this: **where**, **how fast**, and **how quickly the speed changes**.
+
+## The ideas (no heavy maths needed)
+- **Distance** is how much ground you covered. **Displacement** is the straight arrow from start to finish. Walk around a block and come home: distance 1 km, displacement 0.
+- **Velocity** is displacement per second; **speed** is distance per second.
+- **Acceleration** is how fast velocity changes. Braking means acceleration points backwards.
+
+> If an object goes up and comes back down, its acceleration is $g$ downward the **whole** time — even at the top, where its velocity is momentarily zero.
+
+## The four formulas (constant acceleration)
+$$v = u + at \qquad s = ut + \tfrac12 at^2 \qquad v^2 = u^2 + 2as \qquad s = \frac{u+v}{2}\,t$$
+Pick the formula that **does not** contain the quantity you don't know and don't need.
+
+**Free fall** (from rest): $v = gt$, $h = \tfrac12 gt^2$, $v^2 = 2gh$.
+
+## Graphs in one line each
+- $x$–$t$: slope = velocity.
+- $v$–$t$: slope = acceleration; area under it = displacement.
+
+::sim[motion-graph]
+
+## Projectiles
+Split the motion into two independent parts: horizontal at constant speed $u\cos\theta$, vertical like free fall with initial speed $u\sin\theta$.
+$$T = \frac{2u\sin\theta}{g}, \qquad H = \frac{u^2\sin^2\theta}{2g}, \qquad R = \frac{u^2\sin2\theta}{g}$$
+Maximum range at $45^\circ$; angles $\theta$ and $90^\circ-\theta$ give the same range.
+
+::sim[projectile]
+
+## How CSCA asks (single-answer MCQs, about 75 s each)
+1. **Direct substitution:** "starts from rest, $a = 2\,\text{m/s}^2$, distance in 5 s?" → $s = \tfrac12 \times 2 \times 25 = 25\,\text{m}$.
+2. **Ratio scaling (very common):** if the launch speed doubles, $H$ and $R$ become **4×**, but $T$ only **2×**. Look at the power of $u$ in each formula.
+3. **Reading a graph:** area under $v$–$t$, or the sign of the slope.
+4. **Concept traps:** velocity at the top of a projectile is $u\cos\theta$, not zero; acceleration at the top is $g$, not zero.
+
+## Common traps
+- Mixing km/h and m/s: multiply km/h by $\tfrac{5}{18}$.
+- Using the "same time" for both bodies when one starts later.
+- Calculator in radian mode for angle questions.
+
+## Quick self-check
+A stone is dropped from rest and lands after 3 s ($g = 9.8\,\text{m/s}^2$). How high was it? **Answer:** $\tfrac12 \times 9.8 \times 9 = 44.1\,\text{m}$.
+$note$);
+
+-- ═════ 0013_announcements_push.sql
+-- Announcements v2: who has seen what, phone push subscriptions, server-only secrets.
+
+-- Who has read which announcement (for "seen 12/18" and the 🔔 unread badge)
+create table if not exists announcement_reads (
+  announcement_id uuid not null references announcements(id) on delete cascade,
+  student_id      uuid not null references profiles(id) on delete cascade,
+  read_at         timestamptz not null default now(),
+  primary key (announcement_id, student_id)
+);
+create index if not exists announcement_reads_student on announcement_reads (student_id);
+alter table announcement_reads enable row level security;
+create policy teacher_all on announcement_reads for all using (private.is_teacher()) with check (private.is_teacher());
+create policy own_reads_select on announcement_reads for select using (student_id = auth.uid());
+create policy own_reads_insert on announcement_reads for insert with check (
+  student_id = auth.uid()
+  and announcement_id in (select id from announcements)   -- only ones the student can see (RLS on announcements)
+);
+
+-- How many phones got the push, for the mentor's list
+alter table announcements add column if not exists push_sent int not null default 0;
+
+-- Web Push subscriptions (one row per phone/browser). Written by the server (service role) only.
+create table if not exists push_subscriptions (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references profiles(id) on delete cascade,
+  endpoint    text not null unique,
+  p256dh      text not null,
+  auth        text not null,
+  user_agent  text,
+  created_at  timestamptz not null default now()
+);
+create index if not exists push_subscriptions_user on push_subscriptions (user_id);
+alter table push_subscriptions enable row level security;
+create policy own_subs_select on push_subscriptions for select using (user_id = auth.uid());
+create policy teacher_read on push_subscriptions for select using (private.is_teacher());
+
+-- Server-only secrets (VAPID keys are generated by the app on first use).
+-- RLS on, no policies: only the service role can read or write.
+create table if not exists app_secrets (
+  key    text primary key,
+  value  text not null
+);
+alter table app_secrets enable row level security;
+revoke all on app_secrets from anon, authenticated;

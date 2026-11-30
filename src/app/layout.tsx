@@ -6,6 +6,8 @@ import { ToastProvider } from "@/components/ui/Toast";
 export const metadata: Metadata = {
   title: "Physics Darbar",
   description: "Physics practice, exams and progress tracking for HSC, admission and CSCA students",
+  appleWebApp: { capable: true, title: "Physics Darbar", statusBarStyle: "black-translucent" },
+  icons: { icon: "/icons/icon-192.png", apple: "/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {

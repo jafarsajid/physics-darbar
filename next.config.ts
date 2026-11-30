@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Node library used only on the server for phone notifications
+  serverExternalPackages: ["web-push"],
   experimental: {
     // Keep visited pages in the browser for a short while, so going back and
     // forth between sidebar items is instant. Any save (server action with

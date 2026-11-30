@@ -1,19 +1,23 @@
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n/server";
+import { getVapid } from "@/lib/push";
+import PushPrompt from "@/components/push/PushPrompt";
 
 export default async function StudentHome() {
   const me = await requireStudent();
-  const { t } = await getT();
+  const { lang, t } = await getT();
   const supabase = await createClient();
-  const [{ data: batches }, { data: announcements }] = await Promise.all([
+  const [{ data: batches }, { data: announcements }, vapid] = await Promise.all([
     supabase.from("batches").select("id, name, schedule"),
     supabase.from("announcements").select("id, title, body, created_at").order("created_at", { ascending: false }).limit(5),
+    getVapid(),
   ]);
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">{t("s.welcome")}, {me.full_name}</h1>
+      <PushPrompt lang={lang} vapidKey={vapid.publicKey} compact />
 
       <section className="grid gap-3 sm:grid-cols-2">
         {(batches ?? []).map((b) => (

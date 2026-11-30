@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireTeacher } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { sendPush } from "@/lib/push";
 
 /**
  * Quiz builder (UX_SPEC §3.9, revised 30 Nov):
@@ -219,11 +220,22 @@ export async function assignQuizTo(quizId: string, raw: z.input<typeof Assign>) 
     batch_id: a.target_batch_id, student_id: a.target_student_id, assignment_id: a.id,
   })));
 
-  // How many students that reaches
-  let people = v.studentIds.length;
+  // Who it reaches
+  let reached = [...v.studentIds];
   if (v.batchIds.length) {
     const { data: m } = await supabase.from("batch_members").select("student_id").in("batch_id", v.batchIds);
-    people = new Set([...(m ?? []).map((x) => x.student_id), ...v.studentIds]).size;
+    reached = [...new Set([...(m ?? []).map((x) => x.student_id as string), ...v.studentIds])];
+  }
+  const people = reached.length;
+
+  // Phone notification (only if it opens now; later ones would need a scheduler)
+  if (!v.opensAt) {
+    const kindBn = quiz.kind === "exam" ? "এক্সাম" : quiz.kind === "practice" ? "প্র্যাকটিস" : "কুইজ";
+    const kindEn = quiz.kind === "exam" ? "exam" : quiz.kind === "practice" ? "practice" : "quiz";
+    await sendPush(reached, {
+      bn: { title: `📝 নতুন ${kindBn}`, body: quiz.title }, en: { title: `📝 New ${kindEn}`, body: quiz.title },
+      url: "/student/tasks", tag: `quiz-${quizId}`,
+    });
   }
   touch(quizId);
   return { ok: true, people };

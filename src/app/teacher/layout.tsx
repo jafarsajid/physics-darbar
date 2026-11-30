@@ -7,6 +7,7 @@ import { pick } from "@/lib/i18n/dict";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveProgram, getCatalog, programLabel, programShort, subjectsForExam } from "@/lib/programs";
 import { shellLabels } from "@/lib/shell-labels";
+import SWRegister from "@/components/push/SWRegister";
 
 export default async function TeacherLayout({ children }: { children: React.ReactNode }) {
   // All in parallel: one auth check (cached), catalog (exams/subjects cached on the server), counts.
@@ -49,7 +50,7 @@ export default async function TeacherLayout({ children }: { children: React.Reac
         { href: "/teacher/quizzes", label: t("nav.qeps"), icon: "quizzes" },
         { href: "/teacher/reports", label: t("nav.report"), icon: "reports", soon: true },
         { href: "/teacher/calendar", label: t("nav.calendar"), icon: "calendar", soon: true },
-        { href: "/teacher/announcements", label: t("nav.announcements"), icon: "announcements", soon: true },
+        { href: "/teacher/announcements", label: t("nav.announcements"), icon: "announcements" },
       ],
     },
     {
@@ -75,6 +76,7 @@ export default async function TeacherLayout({ children }: { children: React.Reac
     { href: "/teacher/questions/new", label: `+ ${t("nav.questions")}`, icon: "plus", group: actions, keywords: "new question mcq প্রশ্ন" },
     { href: "/teacher/quizzes", label: `+ ${t("today.addQuiz")}`, icon: "plus", group: actions, keywords: "new quiz exam কুইজ এক্সাম" },
     { href: "/teacher/students", label: `+ ${t("today.addStudent")}`, icon: "plus", group: actions, keywords: "add student শিক্ষার্থী" },
+    { href: "/teacher/announcements", label: `+ ${t("today.addAnnouncement")}`, icon: "plus", group: actions, keywords: "notice announcement নোটিশ" },
     { href: "/change-password", label: t("shell.changePassword"), icon: "settings", group: actions, keywords: "password" },
   ];
 
@@ -83,6 +85,7 @@ export default async function TeacherLayout({ children }: { children: React.Reac
       sections={sections} tabs={tabs} palette={palette} labels={shellLabels(t)}
       switcher={<ProgramSwitcher {...switcherProps} />}
       mobileSwitcher={<ProgramSwitcher {...switcherProps} compact />}>
+      <SWRegister />
       {children}
     </AppShell>
   );

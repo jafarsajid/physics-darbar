@@ -2,9 +2,18 @@ import AppShell, { type NavSection, type TabItem } from "@/components/shell/AppS
 import { requireStudent } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 import { shellLabels } from "@/lib/shell-labels";
+import { createClient } from "@/lib/supabase/server";
+import SWRegister from "@/components/push/SWRegister";
 
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
-  const [me, { lang, t }] = await Promise.all([requireStudent(), getT()]);
+  const supabase = await createClient();
+  const [me, { lang, t }, { data: visible }, { data: reads }] = await Promise.all([
+    requireStudent(), getT(),
+    supabase.from("announcements").select("id").order("created_at", { ascending: false }).limit(100),
+    supabase.from("announcement_reads").select("announcement_id"),
+  ]);
+  const readSet = new Set((reads ?? []).map((r) => r.announcement_id));
+  const unread = (visible ?? []).filter((a) => !readSet.has(a.id)).length;
 
   // UX_SPEC §4.1 — the same five places on phone (bottom tabs) and desktop (sidebar).
   const tabs = [
@@ -18,7 +27,8 @@ export default async function StudentLayout({ children }: { children: React.Reac
 
   return (
     <AppShell variant="student" lang={lang} user={{ name: me.full_name, username: me.username }}
-      sections={sections} tabs={[...tabs] as TabItem[]} labels={shellLabels(t)}>
+      sections={sections} tabs={[...tabs] as TabItem[]} labels={shellLabels(t)} bellCount={unread}>
+      <SWRegister />
       {children}
     </AppShell>
   );

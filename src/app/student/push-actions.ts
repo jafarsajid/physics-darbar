@@ -1,0 +1,36 @@
+"use server";
+
+import { z } from "zod";
+import { requireStudent } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendPush } from "@/lib/push";
+
+const Sub = z.object({
+  endpoint: z.string().url().max(1000),
+  keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }),
+});
+
+/** Save this phone's push subscription for the signed-in student, then send a test notification. */
+export async function savePushSubscription(raw: unknown, userAgent: string) {
+  const me = await requireStudent();
+  const p = Sub.safeParse(raw);
+  if (!p.success) return { ok: false };
+  const admin = createAdminClient();
+  const { error } = await admin.from("push_subscriptions").upsert({
+    user_id: me.id, endpoint: p.data.endpoint, p256dh: p.data.keys.p256dh, auth: p.data.keys.auth,
+    user_agent: userAgent.slice(0, 300),
+  }, { onConflict: "endpoint" });
+  if (error) return { ok: false };
+  await sendPush([me.id], {
+    bn: { title: "নোটিফিকেশন চালু ✓", body: "মেন্টরের নোটিশ আর নতুন কুইজ এখন ফোনে আসবে।" },
+    en: { title: "Notifications on ✓", body: "Mentor notices and new quizzes will now reach this phone." },
+    url: "/student", tag: "welcome",
+  });
+  return { ok: true };
+}
+
+export async function removePushSubscription(endpoint: string) {
+  const me = await requireStudent();
+  await createAdminClient().from("push_subscriptions").delete().eq("endpoint", endpoint).eq("user_id", me.id);
+  return { ok: true };
+}

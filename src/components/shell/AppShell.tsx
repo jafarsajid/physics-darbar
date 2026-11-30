@@ -31,11 +31,11 @@ function isActive(path: string, item: NavItem) {
  * desktop = fixed sidebar + top bar · phone = top bar + bottom tab bar (+ ☰ drawer for the mentor).
  */
 export default function AppShell({
-  variant, lang, user, sections, tabs, switcher, mobileSwitcher, palette = [], labels, children,
+  variant, lang, user, sections, tabs, switcher, mobileSwitcher, palette = [], labels, bellCount = 0, children,
 }: {
   variant: "mentor" | "student"; lang: Lang; user: { name: string; username: string };
   sections: NavSection[]; tabs: TabItem[]; switcher?: React.ReactNode; mobileSwitcher?: React.ReactNode;
-  palette?: PaletteItem[]; labels: ShellLabels; children: React.ReactNode;
+  palette?: PaletteItem[]; labels: ShellLabels; bellCount?: number; children: React.ReactNode;
 }) {
   const path = usePathname();
   const [drawer, setDrawer] = useState(false);
@@ -152,7 +152,14 @@ export default function AppShell({
           </>
         )}
         {!mentor && (
-          <Link href="/student" className="icon-btn" aria-label={labels.notifications}><Bell size={20} /></Link>
+          <Link href="/student/notices" className="icon-btn relative" aria-label={labels.notifications}>
+            <Bell size={20} />
+            {bellCount > 0 && (
+              <span className="absolute right-1.5 top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold text-white">
+                {bellCount > 9 ? "9+" : bellCount}
+              </span>
+            )}
+          </Link>
         )}
         {profileMenu}
       </header>
