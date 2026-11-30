@@ -5,7 +5,8 @@ import type { WProps } from "./kit";
 import { EnergyRamp, FreeFall, MotionGraph, Projectile } from "./motion";
 import { CircularMotion, Collision, ForceDiagram, ForceTime, Orbit } from "./forces";
 import { Shm, Wave } from "./waves";
-import { FunctionPlotter, NumberLine, RightTriangle, TrigGraph, UnitCircle, Vector2D } from "./math";
+import { Circuit, Decay, FieldLines, Rays } from "./em";
+import { Conic, FunctionPlotter, NumberLine, RightTriangle, SequenceBars, TrigGraph, UnitCircle, Vector2D, Venn } from "./math";
 
 /** Interactive figures, by name. Notes use  ::w[name]{json params} caption ; questions carry {widget, params, caption}. */
 export const WIDGETS: Record<string, (p: WProps) => React.ReactElement> = {
@@ -14,6 +15,7 @@ export const WIDGETS: Record<string, (p: WProps) => React.ReactElement> = {
   shm: Shm, wave: Wave,
   "unit-circle": UnitCircle, "right-triangle": RightTriangle, "trig-graph": TrigGraph, "function-plotter": FunctionPlotter,
   "number-line": NumberLine, "vector-2d": Vector2D,
+  "field-lines": FieldLines, circuit: Circuit, rays: Rays, decay: Decay, venn: Venn, conic: Conic, "sequence-bars": SequenceBars,
 };
 
 export default function Widget({ name, params, caption, lang }: { name: string; params: Record<string, unknown>; caption?: string; lang: "bn" | "en" }) {

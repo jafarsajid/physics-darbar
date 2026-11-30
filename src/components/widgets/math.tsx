@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { evaluate } from "@/lib/qgen/expr";
 import { Arrow, Axes, COLORS, L, Readouts, Slider, Svg, fmt, num, rad, scale, str, type WProps } from "./kit";
 
@@ -151,6 +151,7 @@ export function FunctionPlotter({ p, lang }: WProps) {
         {segs.filter((g) => g.length > 1).map((g, i) => <polyline key={i} points={g.join(" ")} fill="none" stroke="var(--accent)" strokeWidth="2.5" />)}
         {F2 && <polyline points={xs.map((x) => `${s.sx(x)},${s.sy(clampY(F2(x)))}`).join(" ")} fill="none" stroke={COLORS.orange} strokeWidth="2.5" />}
         {p.mark_roots !== false && roots.map((r, i) => <circle key={i} cx={s.sx(r)} cy={s.sy(0)} r="4.5" fill="var(--warn)" />)}
+        {typeof p.tangent_at === "number" && (() => { const t0 = p.tangent_at as number, h = 1e-4, m = (F(t0 + h) - F(t0 - h)) / (2 * h), y0t = F(t0); return <g><line x1={s.sx(x0)} y1={s.sy(clampY(y0t + m * (x0 - t0)))} x2={s.sx(x1)} y2={s.sy(clampY(y0t + m * (x1 - t0)))} stroke={COLORS.orange} strokeWidth="2" /><circle cx={s.sx(t0)} cy={s.sy(y0t)} r="5" fill={COLORS.orange} /><text x={s.sx(t0) + 6} y={s.sy(y0t) - 8} fontSize="11" fill={COLORS.orange}>{L(lang, "ঢাল", "slope")} = {fmt(m, 2)}</text></g>; })()}
       </Svg>
       <Readouts items={[["f(x)", src.replace(/\*/g, "·")], [L(lang, "মূল", "Roots"), roots.length ? roots.slice(0, 6).map((r) => fmt(r, 2)).join(", ") : "–"]]} />
       {(usesA || usesK) && <div className="grid gap-2 sm:grid-cols-2">
@@ -232,6 +233,106 @@ export function Vector2D({ p, lang }: WProps) {
         <Slider label="Aᵧ" value={ay} min={-6} max={6} onChange={setAy} />
         {op !== "components" && <><Slider label="Bₓ" value={bx} min={-6} max={6} onChange={setBx} /><Slider label="Bᵧ" value={by} min={-6} max={6} onChange={setBy} /></>}
       </div>
+    </div>
+  );
+}
+
+/** Two sets A, B inside U: shade A∩B, A∪B, A−B or the complement of A. */
+export function Venn({ p, lang }: WProps) {
+  const [op, setOp] = useState(str(p.op, "and"));
+  const id = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const W = 300, H = 180;
+  const ops: [string, string][] = [["and", "A ∩ B"], ["or", "A ∪ B"], ["minus", "A − B"], ["notA", "Aᶜ"]];
+  const fillA = <circle cx={120} cy={90} r={60} fill="var(--accent)" opacity="0.45" />;
+  const fillB = <circle cx={180} cy={90} r={60} fill="var(--accent)" opacity="0.45" />;
+  return (
+    <div className="space-y-3">
+      <Svg W={W} H={H}>
+        <defs>
+          <clipPath id={`vennA${id}`}><circle cx={120} cy={90} r={60} /></clipPath>
+          <mask id={`vennNoB${id}`}><rect width={W} height={H} fill="#fff" /><circle cx={180} cy={90} r={60} fill="#000" /></mask>
+          <mask id={`vennNoA${id}`}><rect width={W} height={H} fill="#fff" /><circle cx={120} cy={90} r={60} fill="#000" /></mask>
+        </defs>
+        <rect x={10} y={10} width={W - 20} height={H - 20} fill="none" stroke="var(--muted)" />
+        {op === "and" && <g clipPath={`url(#vennA${id})`}>{fillB}</g>}
+        {op === "or" && <g>{fillA}<g mask={`url(#vennNoA${id})`}>{fillB}</g></g>}
+        {op === "minus" && <g mask={`url(#vennNoB${id})`}>{fillA}</g>}
+        {op === "notA" && <rect x={10} y={10} width={W - 20} height={H - 20} fill="var(--accent)" opacity="0.45" mask={`url(#vennNoA${id})`} />}
+        <circle cx={120} cy={90} r={60} fill="none" stroke="var(--text)" strokeWidth="2" />
+        <circle cx={180} cy={90} r={60} fill="none" stroke="var(--text)" strokeWidth="2" />
+        <text x={84} y={60} fontSize="13" fill="var(--text)">A</text><text x={208} y={60} fontSize="13" fill="var(--text)">B</text><text x={18} y={26} fontSize="11" fill="var(--muted)">U</text>
+      </Svg>
+      <div className="flex flex-wrap gap-1.5">{ops.map(([k, l]) => <button key={k} type="button" className="chip text-xs" data-active={op === k} onClick={() => setOp(k)}>{l}</button>)}</div>
+      <p className="text-xs text-muted">{L(lang, "∩ = দুটোতেই, ∪ = যেকোনোটায়, A − B = A তে কিন্তু B তে নয়।", "∩ = in both, ∪ = in either, A − B = in A but not in B.")}</p>
+    </div>
+  );
+}
+
+/** Conics: ellipse x²/a² + y²/b² = 1, hyperbola x²/a² − y²/b² = 1, parabola y² = 4ax — with foci. */
+export function Conic({ p, lang }: WProps) {
+  const type = str(p.type, "ellipse");
+  const [a, setA] = useState(num(p.a, 5));
+  const [b, setB] = useState(num(p.b, 3));
+  const W = 300, H = 240, span = 10;
+  const s = scale(-span, span, -span * 0.8, span * 0.8, W, H, 16);
+  const pts: string[] = [], pts2: string[] = [];
+  let c = 0, e = 0, extra: [string, string][] = [];
+  if (type === "ellipse") {
+    c = Math.sqrt(Math.abs(a * a - b * b)); e = c / Math.max(a, b);
+    for (let k = 0; k <= 120; k++) { const t = (2 * Math.PI * k) / 120; pts.push(`${s.sx(a * Math.cos(t))},${s.sy(b * Math.sin(t))}`); }
+    extra = [["c² = a² − b²", fmt(c * c, 2)], ["e = c/a", fmt(e, 3)]];
+  } else if (type === "hyperbola") {
+    c = Math.sqrt(a * a + b * b); e = c / a;
+    for (let k = -60; k <= 60; k++) { const t = k / 25; pts.push(`${s.sx(a * Math.cosh(t))},${s.sy(b * Math.sinh(t))}`); pts2.push(`${s.sx(-a * Math.cosh(t))},${s.sy(b * Math.sinh(t))}`); }
+    extra = [["c² = a² + b²", fmt(c * c, 2)], ["e = c/a", fmt(e, 3)], [L(lang, "অসীমতট", "Asymptotes"), `y = ±${fmt(b / a, 2)}x`]];
+  } else {
+    c = a / 4;
+    for (let k = -60; k <= 60; k++) { const y = (k / 60) * span * 0.8; pts.push(`${s.sx((y * y) / a)},${s.sy(y)}`); }
+    extra = [["y² = " + fmt(a) + "x", ""], [L(lang, "ফোকাস", "Focus"), `(${fmt(a / 4, 2)}, 0)`], [L(lang, "দিকাক্ষ", "Directrix"), `x = ${fmt(-a / 4, 2)}`]];
+  }
+  const foci = type === "parabola" ? [[c, 0]] : type === "ellipse" && b > a ? [[0, c], [0, -c]] : [[c, 0], [-c, 0]];
+  return (
+    <div className="space-y-3">
+      <Svg W={W} H={H}>
+        <Axes s={s} x0={0} y0={0} xLabel="x" yLabel="y" />
+        {type === "hyperbola" && [1, -1].map((m) => <line key={m} x1={s.sx(-span)} y1={s.sy((m * b * -span) / a)} x2={s.sx(span)} y2={s.sy((m * b * span) / a)} stroke="var(--muted)" strokeDasharray="4 4" />)}
+        {type === "parabola" && <line x1={s.sx(-a / 4)} y1={s.sy(-span)} x2={s.sx(-a / 4)} y2={s.sy(span)} stroke="var(--muted)" strokeDasharray="4 4" />}
+        <polyline points={pts.join(" ")} fill="none" stroke="var(--accent)" strokeWidth="2.5" />
+        {pts2.length > 0 && <polyline points={pts2.join(" ")} fill="none" stroke="var(--accent)" strokeWidth="2.5" />}
+        {foci.map(([fx, fy], i) => <circle key={i} cx={s.sx(fx)} cy={s.sy(fy)} r="4.5" fill="var(--warn)" />)}
+      </Svg>
+      <Readouts items={extra} />
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Slider label={type === "parabola" ? "4a" : "a"} value={a} min={1} max={9} step={0.5} onChange={setA} />
+        {type !== "parabola" && <Slider label="b" value={b} min={1} max={9} step={0.5} onChange={setB} />}
+      </div>
+    </div>
+  );
+}
+
+/** Terms of an arithmetic or geometric sequence as bars, with the running sum. */
+export function SequenceBars({ p, lang }: WProps) {
+  const kind = str(p.kind, "arithmetic");
+  const [a1, setA1] = useState(num(p.a1, 2));
+  const [d, setD] = useState(num(p.d, kind === "geometric" ? 2 : 3));
+  const [n, setN] = useState(num(p.n, 8));
+  const terms = Array.from({ length: n }, (_, k) => (kind === "geometric" ? a1 * d ** k : a1 + k * d));
+  const S = terms.reduce((x, y) => x + y, 0);
+  const big = Math.max(1, ...terms.map(Math.abs));
+  const W = 320, H = 170, bw = (W - 30) / n;
+  return (
+    <div className="space-y-3">
+      <Svg W={W} H={H}>
+        <line x1={15} y1={H / 2 + 50} x2={W - 10} y2={H / 2 + 50} stroke="var(--muted)" />
+        {terms.map((t, k) => { const h = (Math.abs(t) / big) * 110; return <g key={k}><rect x={18 + k * bw} y={t >= 0 ? H / 2 + 50 - h : H / 2 + 50} width={bw - 4} height={h} fill="var(--accent)" opacity="0.8" /><text x={18 + k * bw + (bw - 4) / 2} y={H - 4} fontSize="9" fill="var(--muted)" textAnchor="middle">{fmt(t, 1)}</text></g>; })}
+      </Svg>
+      <Readouts items={[[kind === "geometric" ? "aₙ = a₁qⁿ⁻¹" : "aₙ = a₁ + (n−1)d", fmt(terms[n - 1], 2)], ["Sₙ", fmt(S, 2)]]} />
+      <div className="grid gap-2 sm:grid-cols-3">
+        <Slider label="a₁" value={a1} min={-5} max={10} onChange={setA1} />
+        <Slider label={kind === "geometric" ? "q" : "d"} value={d} min={kind === "geometric" ? -3 : -5} max={kind === "geometric" ? 3 : 8} step={kind === "geometric" ? 0.5 : 1} onChange={setD} />
+        <Slider label="n" value={n} min={3} max={12} onChange={setN} />
+      </div>
+      <p className="text-xs text-muted">{kind === "geometric" ? L(lang, "প্রতি ধাপে একই সংখ্যা দিয়ে গুণ।", "Each step multiplies by the same q.") : L(lang, "প্রতি ধাপে একই সংখ্যা যোগ।", "Each step adds the same d.")}</p>
     </div>
   );
 }
