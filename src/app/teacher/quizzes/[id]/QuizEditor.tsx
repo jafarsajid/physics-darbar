@@ -15,6 +15,7 @@ import { generateCqForQuiz, type CqAiDraft } from "../cq-ai-actions";
 import { partLabel } from "@/lib/fmt";
 import { toBlocks, type Block } from "@/lib/blocks";
 import CqForm, { type CqDraft } from "./CqForm";
+import VoiceButton from "@/components/ui/VoiceButton";
 
 export type EQuestion = {
   id: string; body: string; options: { key: string; text: string }[]; lang: "bn" | "en"; chapter_id: string | null;
@@ -472,6 +473,7 @@ function AiTab({ lang, quizId, context, qLang, exam, chapters, standard }: {
           <input type="file" hidden multiple accept="image/*,application/pdf"
             onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         </label>
+        <VoiceButton lang={lang} onText={(x) => setPrompt((p) => (p.trim() ? `${p.trim()} ${x}` : x))} />
         <span className="flex-1" />
         <button type="button" className="btn btn-sm" disabled={busy || (!prompt.trim() && files.length === 0)} onClick={generate}>
           {busy ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}{shownResult ? t("ai.again") : t("qb.aiGo")}

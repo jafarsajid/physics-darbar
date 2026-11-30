@@ -7,6 +7,7 @@ import { useToast } from "@/components/ui/Toast";
 import { translator, type Key, type Lang } from "@/lib/i18n/dict";
 import { shrinkImage } from "@/lib/client/shrink";
 import { draftNoteWithAi, saveNote } from "../actions";
+import VoiceButton from "@/components/ui/VoiceButton";
 
 type File64 = { type: string; data: string; preview?: string; name: string };
 
@@ -93,6 +94,7 @@ export default function NoteEditor({ topicId, notes, lang }: {
               <Paperclip size={15} />{t("qb.attach")}
               <input type="file" hidden multiple accept="image/*,application/pdf" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
             </label>
+            <VoiceButton lang={lang} onText={(x) => setAsk((p) => (p.trim() ? `${p.trim()} ${x}` : x))} />
             <span className="flex-1" />
             <button type="button" className="btn btn-sm" disabled={busy} onClick={draft}>
               {busy ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}{busy ? t("nd.working") : t("nd.go")}
