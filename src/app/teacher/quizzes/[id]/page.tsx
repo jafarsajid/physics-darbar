@@ -14,7 +14,7 @@ import { toBlocks } from "@/lib/blocks";
 import QuizHeader, { CancelAssignment } from "./QuizHeader";
 
 // AI generation runs as a server action from this page and can take a while
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 type Recipe = { chapters?: string[]; subject_id?: string; program_id?: string | null; lang?: "bn" | "en"; standard?: string };
 type StemRow = { id: string; body: string; image_path: string | null };

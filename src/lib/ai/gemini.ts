@@ -40,20 +40,38 @@ async function callOnce(model: string, body: unknown, timeoutMs: number) {
   return { status: res.status, json };
 }
 
-export async function gemini({ system, parts, json = true, timeoutMs = 110_000 }: {
+/**
+ * One answer from the first model that gives one, inside an overall time budget.
+ * - Thinking is capped (a long CQ in Bangla used to think for minutes); if a model rejects the
+ *   setting, the same model is asked again without it.
+ * - A model that times out does not end the attempt: the next (lighter) model gets the time left.
+ */
+export async function gemini({ system, parts, json = true, timeoutMs = 270_000 }: {
   system: string; parts: GeminiPart[]; json?: boolean; timeoutMs?: number;
 }): Promise<GeminiResult> {
   if (!geminiConfigured()) return { ok: false, error: "GEMINI_API_KEY missing" };
-  const body = {
+  const deadline = Date.now() + timeoutMs;
+  const make = (think: boolean) => ({
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts }],
-    generationConfig: { ...(json ? { responseMimeType: "application/json" } : {}), maxOutputTokens: 60000 },
-  };
+    generationConfig: {
+      ...(json ? { responseMimeType: "application/json" } : {}),
+      maxOutputTokens: 60000,
+      ...(think ? { thinkingConfig: { thinkingBudget: 2048 } } : {}),
+    },
+  });
   const order = working ? [working, ...CANDIDATES.filter((m) => m !== working)] : CANDIDATES;
   let last: GeminiResult = { ok: false, error: "no model available" };
-  for (const model of order) {
+  let timedOut = false;
+  for (let i = 0; i < order.length; i++) {
+    const model = order[i];
+    const left = deadline - Date.now();
+    if (left < 15_000) break;
+    // the first model may use most of the budget, but leave room for a lighter one after it
+    const slice = i === 0 ? Math.min(left - 40_000, 170_000) : left - 5_000;
     try {
-      const { status, json: data } = await callOnce(model, body, timeoutMs);
+      let { status, json: data } = await callOnce(model, make(true), Math.max(15_000, slice));
+      if (status === 400 && /think/i.test(data?.error?.message ?? "")) ({ status, json: data } = await callOnce(model, make(false), Math.max(15_000, deadline - Date.now() - 5_000)));
       if (status === 200) {
         const text = (data?.candidates?.[0]?.content?.parts ?? [])
           .filter((p: { text?: string; thought?: boolean }) => p.text && !p.thought)
@@ -70,11 +88,11 @@ export async function gemini({ system, parts, json = true, timeoutMs = 110_000 }
       // Bad key → no point trying other models
       if (status === 400 && /api key/i.test(msg)) return last;
       if (status === 401 || status === 403) return last;
-      // 404 (model gone) or 429 (no free quota for this model) → try the next one
+      // 404 (model gone), 429 (no free quota for this model), 5xx (busy) → try the next one
     } catch (e) {
+      if (e instanceof Error && e.name === "TimeoutError") { timedOut = true; continue; }
       last = { ok: false, error: e instanceof Error ? e.message : "network error" };
-      if (e instanceof Error && e.name === "TimeoutError") return { ok: false, error: "timeout" };
     }
   }
-  return last;
+  return timedOut && !last.ok && last.code === undefined ? { ok: false, error: "timeout" } : last;
 }

@@ -6,7 +6,7 @@ import { chapterFiles } from "@/lib/files";
 import NoteEditor from "./NoteEditor";
 
 // AI note drafts run as a server action from this page
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 export default async function MentorTopic({ params }: { params: Promise<{ topicId: string }> }) {
   const { topicId } = await params;
