@@ -2,7 +2,7 @@ import { Gauge, PieChart, RotateCcw, Target, Zap, ShieldAlert } from "lucide-rea
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSyllabus } from "@/lib/syllabus";
 import { pick, type Lang } from "@/lib/i18n/dict";
-import { TARGET_MS, practiceCounts, progressFor, summary } from "@/lib/practice";
+import { TARGET_MS, practiceCounts, progressFor, summary, topicWeights } from "@/lib/practice";
 
 /** Mentor view of a student's self-practice: readiness, coverage, weakest topics, habits. */
 export default async function PracticeSummary({ studentId, subjectIds, lang, t }: {
@@ -11,8 +11,9 @@ export default async function PracticeSummary({ studentId, subjectIds, lang, t }
   const syllabus = (await getSyllabus()).filter((s) => subjectIds.includes(s.id));
   const admin = createAdminClient();
   const allTopics = syllabus.flatMap((s) => s.chapters.flatMap((c) => c.topics.map((tp) => ({ ...tp, subject: s.id }))));
-  const [counts, prog, { data: recent }, { count: due }] = await Promise.all([
+  const [counts, weights, prog, { data: recent }, { count: due }] = await Promise.all([
     practiceCounts(allTopics.map((x) => x.id)),
+    topicWeights(allTopics.map((x) => x.id)),
     progressFor(studentId, allTopics.map((x) => x.id)),
     admin.from("practice_attempts").select("is_correct, time_ms, confidence").eq("student_id", studentId)
       .order("created_at", { ascending: false }).limit(200),
@@ -30,7 +31,7 @@ export default async function PracticeSummary({ studentId, subjectIds, lang, t }
       {syllabus.map((s) => {
         const ids = allTopics.filter((x) => x.subject === s.id && (counts.get(x.id) ?? 0) > 0).map((x) => x.id);
         if (!ids.length) return null;
-        const sum = summary(ids, prog);
+        const sum = summary(ids, prog, weights);
         const weak = ids.map((id) => ({ id, p: prog.get(id)! })).filter((x) => x.p.n > 0 && x.p.mastery < 60)
           .sort((a, b) => a.p.mastery - b.p.mastery).slice(0, 5);
         return (

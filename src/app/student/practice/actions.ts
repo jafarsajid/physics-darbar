@@ -2,7 +2,8 @@
 
 import { requireStudent } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { BOX_DAYS, TARGET_MS, buildFor, pickNext, type PracticeQ } from "@/lib/practice";
+import { BOX_DAYS, TARGET_MS, buildFor, mockQuestions, pickNext, type PracticeQ } from "@/lib/practice";
+import { getSyllabus } from "@/lib/syllabus";
 import { newSeed } from "@/lib/qgen/build";
 import { renderMath } from "@/components/MathText";
 
@@ -76,4 +77,22 @@ export async function answerQuestion(a: {
     conceptHtml: q.concept.length ? md(q.concept.join(" ")) : null,
     visual: q.visual ? { widget: q.visual.widget, params: q.visual.params, captionHtml: q.visual.caption ? md(q.visual.caption) : "" } : null,
   };
+}
+
+/** Mock exam for one subject: questions spread by exam weight (no answers sent until the end). */
+export async function startMock(subjectId: string, n = 48): Promise<ShownQ[]> {
+  await requireStudent();
+  const subject = (await getSyllabus()).find((x) => x.id === subjectId);
+  if (!subject) return [];
+  const ids = subject.chapters.flatMap((c) => c.topics.map((t) => t.id));
+  return (await mockQuestions(ids, Math.max(5, Math.min(100, n)))).map(show);
+}
+
+export type MockAnswer = { itemId: string; seed: number; chosen: number | null; timeMs: number; confidence: "sure" | "unsure" | "guess" | null };
+
+/** Marks a finished mock: every answer is recorded like practice (mistakes go to the notebook). */
+export async function finishMock(answers: MockAnswer[]) {
+  const out: Reveal[] = [];
+  for (const a of answers.slice(0, 100)) out.push(await answerQuestion({ ...a, review: false }));
+  return out;
 }

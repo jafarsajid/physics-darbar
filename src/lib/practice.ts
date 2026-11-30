@@ -109,15 +109,52 @@ export async function progressFor(studentId: string, topicIds: string[]) {
   return out;
 }
 
-/** Readiness = average mastery over ALL topics (untouched ones count as 0); coverage = share of topics started. */
-export function summary(topicIds: string[], prog: Map<string, TopicProgress>) {
-  if (!topicIds.length) return { readiness: 0, coverage: 0, mastered: 0 };
-  const ps = topicIds.map((id) => prog.get(id));
+/**
+ * Readiness = mastery averaged with each topic's exam weight (untouched topics count as 0), so it reads
+ * as a projected score; coverage = weighted share of topics started. Weight 0 topics (foundations) are left out.
+ */
+export function summary(topicIds: string[], prog: Map<string, TopicProgress>, weights?: Map<string, number>) {
+  const w = (id: string) => (weights ? weights.get(id) ?? 1 : 1);
+  const ids = topicIds.filter((id) => w(id) > 0);
+  const total = ids.reduce((s, id) => s + w(id), 0);
+  if (!ids.length || !total) return { readiness: 0, coverage: 0, mastered: 0 };
   return {
-    readiness: Math.round(ps.reduce((s, p) => s + (p?.mastery ?? 0), 0) / topicIds.length),
-    coverage: Math.round((100 * ps.filter((p) => p && p.n > 0).length) / topicIds.length),
-    mastered: ps.filter((p) => p?.status === "mastered").length,
+    readiness: Math.round(ids.reduce((s, id) => s + w(id) * (prog.get(id)?.mastery ?? 0), 0) / total),
+    coverage: Math.round((100 * ids.reduce((s, id) => s + (prog.get(id)?.n ? w(id) : 0), 0)) / total),
+    mastered: topicIds.filter((id) => prog.get(id)?.status === "mastered").length,
   };
+}
+
+/** Exam weight per topic (default 1). */
+export async function topicWeights(topicIds: string[]) {
+  const out = new Map<string, number>();
+  if (!topicIds.length) return out;
+  const { data } = await createAdminClient().from("topics").select("id, weight").in("id", topicIds);
+  for (const r of data ?? []) out.set(r.id, Number(r.weight ?? 1));
+  return out;
+}
+
+/** A mock exam: n questions spread over topics in proportion to their exam weight. */
+export async function mockQuestions(topicIds: string[], n: number) {
+  const [counts, weights] = await Promise.all([practiceCounts(topicIds), topicWeights(topicIds)]);
+  const pool = topicIds.filter((id) => (counts.get(id) ?? 0) > 0 && (weights.get(id) ?? 1) > 0);
+  if (!pool.length) return [];
+  const total = pool.reduce((s, id) => s + (weights.get(id) ?? 1), 0);
+  // largest-remainder rounding so the counts add up to n
+  const raw = pool.map((id) => ({ id, x: (n * (weights.get(id) ?? 1)) / total }));
+  const plan = raw.map((r) => ({ id: r.id, k: Math.floor(r.x), rem: r.x - Math.floor(r.x) }));
+  let left = n - plan.reduce((s, r) => s + r.k, 0);
+  for (const r of [...plan].sort((a, b) => b.rem - a.rem)) { if (left <= 0) break; r.k++; left--; }
+  const out: PracticeQ[] = [];
+  for (const r of plan) {
+    if (!r.k) continue;
+    const items = (await topicPool(r.id)).sort(() => Math.random() - 0.5);
+    for (let j = 0; j < r.k && items.length; j++) {
+      const q = await buildFor(items[j % items.length], newSeed());
+      if (q && q.correct >= 0) out.push(q);
+    }
+  }
+  return out.sort(() => Math.random() - 0.5);
 }
 
 /** Number of practisable items per topic. */
