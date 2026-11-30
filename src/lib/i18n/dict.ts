@@ -694,7 +694,7 @@ const bn = {
   "cq.marksUnit": "নম্বর",
   "cq.answers": "উত্তর",
   "cq.aiMcq": "AI · এমসিকিউ",
-  "cq.writeMcq": "এমসিকিউ লিখুন",
+  "cq.writeMcq": "এমসিকিউ",
   "ex.noPages": "খাতার কোনো ছবি দেওয়া হয়নি। তবু জমা দেবে?",
   "ex.timeUp": "সময় শেষ।",
   "ex.uploadNow": "এখন খাতার ছবি তুলে জমা দাও।",
@@ -710,6 +710,11 @@ const bn = {
   "ex.waiting": "খাতা দেখা হলে নোটিফিকেশন পাবে",
   "ex.myScript": "আমার খাতা",
   "ex.waitingShort": "দেখা বাকি",
+  "cq.aiPh": "যেমন: ২টা সিকিউ, প্রতিটায় ৭টা প্রশ্ন, শেষেরটা ভর্তির মানের। স্ক্রিনশট পেস্ট করা যায়।",
+  "cq.qExtract": "ছবির সিকিউগুলো হুবহু তুলে নাও, উত্তরসহ",
+  "cq.qLike": "এই ধাঁচে নতুন সিকিউ বানাও",
+  "cq.aiAdded": "টা সিকিউ যোগ হয়েছে",
+  "cq.needFigure": "চিত্র লাগবে · এডিটে ছবি দিন",
 } as const;
 
 export type Key = keyof typeof bn;
@@ -1392,7 +1397,7 @@ const en: Record<Key, string> = {
   "cq.marksUnit": "marks",
   "cq.answers": "Answers",
   "cq.aiMcq": "AI · MCQ",
-  "cq.writeMcq": "Write MCQ",
+  "cq.writeMcq": "MCQ",
   "ex.noPages": "No script photos added. Submit anyway?",
   "ex.timeUp": "Time's up.",
   "ex.uploadNow": "Photograph your script and submit now.",
@@ -1408,6 +1413,11 @@ const en: Record<Key, string> = {
   "ex.waiting": "You'll be notified when it's marked",
   "ex.myScript": "My script",
   "ex.waitingShort": "Marking",
+  "cq.aiPh": "e.g. 2 CQs, 7 parts each, the last one admission level. Screenshots can be pasted.",
+  "cq.qExtract": "Copy the CQs in the pictures, with answers",
+  "cq.qLike": "Make new CQs like these",
+  "cq.aiAdded": "CQs added",
+  "cq.needFigure": "Needs a figure · add it in Edit",
 };
 
 export const DICT: Record<Lang, Record<Key, string>> = { bn, en };

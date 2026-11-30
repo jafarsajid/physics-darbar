@@ -12,6 +12,7 @@ import { saveCq } from "../cq-actions";
 
 export type CqDraft = {
   stemId: string | null; chapter_id: string; stem: string; imageUrl: string | null; standard: string;
+  source?: string; ai?: string;
   parts: { id: string | null; body: string; marks: string; answer: string }[];
 };
 type Chapter = { id: string; label: string };
@@ -61,10 +62,11 @@ export default function CqForm({ lang, quizId, chapters, qLang, standard, initia
         stemId: initial?.stemId ?? null, chapter_id: chapter, lang: qLang, standard: std as "board",
         stem, image: img ? { data: img.data, type: img.type } : null, removeImage: !img && !oldImg,
         parts: parts.map((p, i) => ({ id: p.id, label: partLabel(i, qLang), body: p.body, marks: Number(p.marks), answer: p.answer })),
+        source: initial?.source ?? "", ai: initial?.ai,
       });
       if ("error" in r) { toast(r.error === "stem" ? t("cq.need") : r.error, { tone: "danger" }); return; }
       toast(initial?.stemId ? t("cq.updated") : t("cq.saved"));
-      if (!initial?.stemId) { setStem(""); setImg(null); setOldImg(null); setParts([blankPart()]); setTried(false); }
+      if (!initial?.stemId && !initial?.ai) { setStem(""); setImg(null); setOldImg(null); setParts([blankPart()]); setTried(false); }
       onDone?.();
     });
   }

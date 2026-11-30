@@ -10,7 +10,9 @@ import { useToast } from "@/components/ui/Toast";
 import { OPTION_LABEL, num, translator, type Key, type Lang } from "@/lib/i18n/dict";
 import { addQuestions, addRandom, removeQuizQuestion, reorderQuiz, writeQuestion } from "../actions";
 import { generateForQuiz, saveAiQuestions, type AiDraft } from "../ai-actions";
-import { addCqToQuiz, removeCqFromQuiz } from "../cq-actions";
+import { addCqToQuiz, removeCqFromQuiz, saveCq } from "../cq-actions";
+import { generateCqForQuiz, type CqAiDraft } from "../cq-ai-actions";
+import { partLabel } from "@/lib/fmt";
 import { toBlocks, type Block } from "@/lib/blocks";
 import CqForm, { type CqDraft } from "./CqForm";
 
@@ -240,7 +242,7 @@ function AddPanel({ lang, quizId, exam, bank, inQuiz, onAdd, onRemove, chapters,
   const [tab, setTab] = useState<Tab>(exam ? "cq" : "ai");
   const tabs: { key: Tab; label: string; icon: typeof BookOpen }[] = [
     ...(exam ? [{ key: "cq" as Tab, label: t("cq.cq"), icon: FileText }] : []),
-    { key: "ai", label: exam ? t("cq.aiMcq") : t("qb.ai"), icon: Sparkles },
+    { key: "ai", label: t("qb.ai"), icon: Sparkles },
     { key: "bank", label: t("qb.bank"), icon: BookOpen },
     { key: "write", label: exam ? t("cq.writeMcq") : t("qb.write"), icon: PenLine },
   ];
@@ -257,7 +259,7 @@ function AddPanel({ lang, quizId, exam, bank, inQuiz, onAdd, onRemove, chapters,
       <div className="min-h-0 flex-1 overflow-y-auto">
         {tab === "cq" && <CqForm lang={lang} quizId={quizId} chapters={chapters} qLang={qLang} standard={standard} />}
         {tab === "bank" && <BankTab lang={lang} quizId={quizId} bank={bank} inQuiz={inQuiz} onAdd={onAdd} onRemove={onRemove} />}
-        {tab === "ai" && <AiTab lang={lang} quizId={quizId} context={context} qLang={qLang} />}
+        {tab === "ai" && <AiTab lang={lang} quizId={quizId} context={context} qLang={qLang} exam={exam} chapters={chapters} standard={standard} />}
         {tab === "write" && <WriteTab lang={lang} quizId={quizId} chapters={chapters} qLang={qLang} standard={standard} />}
       </div>
     </>
@@ -336,8 +338,12 @@ function BankTab({ lang, quizId, bank, inQuiz, onAdd, onRemove }: {
   );
 }
 
-function AiTab({ lang, quizId, context, qLang }: { lang: Lang; quizId: string; context: string[]; qLang: "bn" | "en" }) {
+function AiTab({ lang, quizId, context, qLang, exam, chapters, standard }: {
+  lang: Lang; quizId: string; context: string[]; qLang: "bn" | "en"; exam: boolean; chapters: Chapter[]; standard: string;
+}) {
   const t = translator(lang);
+  const [mode, setMode] = useState<"cq" | "mcq">(exam ? "cq" : "mcq");
+  const [cqResult, setCqResult] = useState<{ drafts: CqAiDraft[]; model: string } | null>(null);
   const toast = useToast();
   const [prompt, setPrompt] = useState("");
   const [files, setFiles] = useState<{ name: string; type: string; data: string; size: number; preview?: string }[]>([]);
@@ -384,6 +390,14 @@ function AiTab({ lang, quizId, context, qLang }: { lang: Lang; quizId: string; c
 
   function generate() {
     setError(null);
+    if (mode === "cq") {
+      startGen(async () => {
+        const r = await generateCqForQuiz(quizId, prompt, files.map(({ name, type, data }) => ({ name, type, data })));
+        if (!r.ok) { setError(errText(r.error)); return; }
+        setCqResult({ drafts: r.drafts, model: r.model });
+      });
+      return;
+    }
     startGen(async () => {
       const r = await generateForQuiz(quizId, prompt, files.map(({ name, type, data }) => ({ name, type, data })));
       if (!r.ok) { setError(errText(r.error)); return; }
@@ -408,15 +422,26 @@ function AiTab({ lang, quizId, context, qLang }: { lang: Lang; quizId: string; c
   }
 
   const L = OPTION_LABEL[qLang];
+  const shownResult = mode === "cq" ? cqResult : result;
   return (
     <div className="space-y-3 p-4">
+      {exam && (
+        <div role="tablist" className="grid grid-cols-2 rounded-[var(--radius-control)] bg-surface-2 p-1">
+          {(["cq", "mcq"] as const).map((m) => (
+            <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
+              className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-[calc(var(--radius-control)-4px)] text-sm ${mode === m ? "bg-surface font-semibold shadow-sm" : "text-muted"}`}>
+              {m === "cq" ? <FileText size={15} /> : <Check size={15} />}{t(m === "cq" ? "cq.cq" : "cq.mcq")}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap gap-1.5">
         {context.map((c) => <span key={c} className="chip !min-h-[28px] !py-0 text-xs" data-active="true">{c}</span>)}
       </div>
       <div className={`rounded-[var(--radius-control)] border transition-colors ${dragging ? "border-accent bg-accent-soft" : "border-border bg-surface-2"}`}
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
         onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); }}>
-        <textarea rows={4} className="block w-full resize-y bg-transparent px-3 py-2.5 outline-none" placeholder={t("qb.aiPh")} value={prompt}
+        <textarea rows={4} className="block w-full resize-y bg-transparent px-3 py-2.5 outline-none" placeholder={t(mode === "cq" ? "cq.aiPh" : "qb.aiPh")} value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           onPaste={(e) => { const imgs = Array.from(e.clipboardData.files); if (imgs.length) { e.preventDefault(); addFiles(imgs); } }}
           onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); generate(); } }} />
@@ -438,8 +463,8 @@ function AiTab({ lang, quizId, context, qLang }: { lang: Lang; quizId: string; c
       <p className="t-small -mt-1 text-muted">{t("ai.pasteHint")}</p>
       {files.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="chip text-xs" onClick={() => setPrompt(t("ai.qExtract"))}>{t("ai.qExtract")}</button>
-          <button type="button" className="chip text-xs" onClick={() => setPrompt(t("ai.qLike"))}>{t("ai.qLike")}</button>
+          <button type="button" className="chip text-xs" onClick={() => setPrompt(t(mode === "cq" ? "cq.qExtract" : "ai.qExtract"))}>{t(mode === "cq" ? "cq.qExtract" : "ai.qExtract")}</button>
+          <button type="button" className="chip text-xs" onClick={() => setPrompt(t(mode === "cq" ? "cq.qLike" : "ai.qLike"))}>{t(mode === "cq" ? "cq.qLike" : "ai.qLike")}</button>
         </div>
       )}
       <div className="flex items-center gap-2">
@@ -450,7 +475,7 @@ function AiTab({ lang, quizId, context, qLang }: { lang: Lang; quizId: string; c
         </label>
         <span className="flex-1" />
         <button type="button" className="btn btn-sm" disabled={busy || (!prompt.trim() && files.length === 0)} onClick={generate}>
-          {busy ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}{result ? t("ai.again") : t("qb.aiGo")}
+          {busy ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}{shownResult ? t("ai.again") : t("qb.aiGo")}
         </button>
       </div>
 
@@ -462,7 +487,13 @@ function AiTab({ lang, quizId, context, qLang }: { lang: Lang; quizId: string; c
       )}
       {error && <p className="field-error">{error}</p>}
 
-      {result && !busy && (
+      {mode === "cq" && cqResult && !busy && (
+        <CqDrafts lang={lang} quizId={quizId} qLang={qLang} chapters={chapters} standard={standard}
+          drafts={cqResult.drafts} model={cqResult.model}
+          onLeft={(left) => setCqResult(left.length ? { ...cqResult, drafts: left } : null)} />
+      )}
+
+      {mode === "mcq" && result && !busy && (
         <div className="space-y-2 pt-1">
           <div className="flex items-center gap-2">
             <span className="t-section flex-1">{t("ai.results")} · {num(result.drafts.length, lang)}</span>
@@ -515,6 +546,123 @@ function AiTab({ lang, quizId, context, qLang }: { lang: Lang; quizId: string; c
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function CqDrafts({ lang, quizId, qLang, chapters, standard, drafts, model, onLeft }: {
+  lang: Lang; quizId: string; qLang: "bn" | "en"; chapters: Chapter[]; standard: string;
+  drafts: CqAiDraft[]; model: string; onLeft: (left: CqAiDraft[]) => void;
+}) {
+  const t = translator(lang);
+  const toast = useToast();
+  const [saving, start] = useTransition();
+  const [picked, setPicked] = useState<Set<number>>(new Set(drafts.map((d, i) => (d.flags.length ? -1 : i)).filter((i) => i >= 0)));
+  const [open, setOpen] = useState<number | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
+
+  const toDraft = (d: CqAiDraft): CqDraft => ({
+    stemId: null, chapter_id: d.chapter_id, stem: d.stem, imageUrl: null, standard: d.standard, source: d.source, ai: model,
+    parts: d.parts.map((p) => ({ id: null, body: p.body, marks: String(p.marks), answer: p.answer })),
+  });
+
+  function addPicked() {
+    const list = drafts.filter((_, i) => picked.has(i));
+    if (!list.length) return;
+    start(async () => {
+      let n = 0;
+      for (const d of list) {
+        const r = await saveCq(quizId, {
+          stemId: null, chapter_id: d.chapter_id, lang: qLang, standard: d.standard, stem: d.stem, image: null, removeImage: true,
+          parts: d.parts.map((p, i) => ({ id: null, label: partLabel(i, qLang), body: p.body, marks: p.marks, answer: p.answer })),
+          source: d.source, ai: model,
+        });
+        if ("error" in r) { toast(r.error, { tone: "danger" }); break; }
+        n++;
+      }
+      if (n) toast(`${num(n, lang)} ${t("cq.aiAdded")}`);
+      const left = drafts.filter((_, i) => !picked.has(i));
+      setPicked(new Set());
+      onLeft(left);
+    });
+  }
+
+  return (
+    <div className="space-y-2 pt-1">
+      <div className="flex items-center gap-2">
+        <span className="t-section flex-1">{t("ai.results")} · {num(drafts.length, lang)}</span>
+        <button type="button" className="btn-quiet btn-sm" onClick={() => setPicked(picked.size === drafts.length ? new Set() : new Set(drafts.map((_, i) => i)))}>
+          {picked.size === drafts.length ? t("ai.selectNone") : t("ai.selectAll")}
+        </button>
+      </div>
+      <ul className="space-y-2">
+        {drafts.map((d, i) => {
+          const on = picked.has(i);
+          const total = d.parts.reduce((m, p) => m + p.marks, 0);
+          return (
+            <li key={i} className={`rounded-[var(--radius-control)] border p-3 text-sm ${on ? "border-accent bg-accent-soft" : "border-border"}`}>
+              <div className="flex gap-3">
+                <button type="button" aria-pressed={on} aria-label="pick" onClick={() => { const n = new Set(picked); if (on) n.delete(i); else n.add(i); setPicked(n); }}
+                  className={`mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-md border ${on ? "border-accent bg-accent text-accent-text" : "border-border"}`}>
+                  {on && <Check size={14} strokeWidth={3} />}
+                </button>
+                <div className="min-w-0 flex-1 space-y-2">
+                  {d.stem && <MathText text={d.stem} className="leading-relaxed" />}
+                  <ol className="space-y-1">
+                    {d.parts.map((p, j) => (
+                      <li key={j} className="flex gap-1.5">
+                        <span className="font-semibold text-accent">{partLabel(j, qLang)}.</span>
+                        <MathText text={p.body} className="min-w-0 flex-1" />
+                        <span className="num flex-none text-xs text-muted">{num(p.marks, lang)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="num rounded-full bg-surface-2 px-2 leading-6 text-muted">{num(total, lang)} {t("cq.marksUnit")}</span>
+                    {d.source && <span className="rounded-full border border-accent/50 px-2 leading-6 text-accent">{d.source}</span>}
+                    {d.parts.some((p) => p.check === "match") && !d.flags.includes("CALC_MISMATCH") && <span className="rounded-full bg-ok/15 px-2 leading-6 text-ok">✓ {t("ai.calcOk")}</span>}
+                    {d.flags.includes("CALC_MISMATCH") && <span className="rounded-full bg-danger/15 px-2 leading-6 text-danger">⚠ {t("ai.calcBad")}</span>}
+                    {d.figure && <span className="rounded-full bg-warn/15 px-2 leading-6 text-warn">⚠ {t("cq.needFigure")}</span>}
+                    <button type="button" className="text-accent hover:underline" onClick={() => setOpen(open === i ? null : i)}>{t("cq.answers")}</button>
+                    <button type="button" className="inline-flex items-center gap-1 text-accent hover:underline" onClick={() => setEditing(i)}><Pencil size={12} />{t("common.edit")}</button>
+                  </div>
+                  {open === i && (
+                    <div className="space-y-1.5 rounded-[var(--radius-control)] bg-surface-2 p-2">
+                      {d.parts.map((p, j) => p.answer && (
+                        <div key={j} className="flex gap-1.5">
+                          <span className={`font-semibold ${p.check === "mismatch" ? "text-danger" : "text-ok"}`}>{partLabel(j, qLang)}.</span>
+                          <MathText text={p.answer} className="min-w-0 flex-1 text-muted" />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="sticky bottom-0 -mx-4 border-t border-border bg-surface px-4 py-3">
+        <button type="button" className="btn w-full" disabled={saving || picked.size === 0} onClick={addPicked}>
+          {saving ? <Loader2 size={16} className="spin" /> : <Plus size={16} />}{t("ai.addPicked")} ({num(picked.size, lang)})
+        </button>
+        <p className="t-small mt-1 text-center text-muted">{t("ai.model")}: {model}</p>
+      </div>
+
+      <SlideOver open={editing !== null} onClose={() => setEditing(null)} title={t("cq.edit")} size="lg" closeLabel={t("shell.close")}>
+        {editing !== null && drafts[editing] && (
+          <div className="-mx-5 -my-4">
+            <CqForm key={editing} lang={lang} quizId={quizId} chapters={chapters} qLang={qLang} standard={standard}
+              initial={toDraft(drafts[editing])}
+              onDone={() => {
+                const i = editing;
+                setEditing(null);
+                setPicked(new Set());
+                onLeft(drafts.filter((_, j) => j !== i));
+              }} />
+          </div>
+        )}
+      </SlideOver>
     </div>
   );
 }

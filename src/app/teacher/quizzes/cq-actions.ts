@@ -34,6 +34,8 @@ const Cq = z.object({
     marks: z.number().min(0).max(1000),
     answer: z.string().trim(),
   })).min(1).max(40),
+  source: z.string().max(80).optional().default(""),
+  ai: z.string().max(120).optional(),
 });
 export type CqInput = z.input<typeof Cq>;
 
@@ -101,6 +103,8 @@ export async function saveCq(quizId: string, raw: CqInput): Promise<{ ok: true; 
     const row = {
       stem_id: stemId, part: part.label, format: "cq" as const, body: part.body, marks: part.marks,
       chapter_id: v.chapter_id, lang: v.lang, standard: v.standard, review_status: "approved" as const, options: null,
+      ...(v.source ? { source_exam: v.source } : {}),
+      ...(v.ai ? { ai_generated: true, source_note: `AI · ${v.ai}` } : {}),
     };
     let id = part.id;
     if (id) {
