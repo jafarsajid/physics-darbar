@@ -28,7 +28,7 @@ export default function SlideOver({
             <h2 className="t-section">{title}</h2>
             {description && <p className="t-small mt-0.5 text-muted">{description}</p>}
           </div>
-          <button type="button" className="icon-btn -mr-2 -mt-1" onClick={onClose} aria-label={closeLabel} data-skip-focus>
+          <button type="button" className="icon-btn -mr-2 -mt-1" onClick={onClose} aria-label={closeLabel} title={closeLabel} data-skip-focus>
             <X size={20} />
           </button>
         </header>

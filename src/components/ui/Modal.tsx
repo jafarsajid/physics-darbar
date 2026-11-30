@@ -20,7 +20,7 @@ export default function Modal({
         {title !== undefined && (
           <header className="flex items-center gap-3 px-5 pb-2 pt-4">
             <h2 className="t-section min-w-0 flex-1">{title}</h2>
-            <button type="button" className="icon-btn -mr-2" onClick={onClose} aria-label={closeLabel} data-skip-focus>
+            <button type="button" className="icon-btn -mr-2" onClick={onClose} aria-label={closeLabel} title={closeLabel} data-skip-focus>
               <X size={20} />
             </button>
           </header>

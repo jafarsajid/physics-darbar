@@ -152,7 +152,7 @@ export default function AppShell({
           </>
         )}
         {!mentor && (
-          <Link href="/student/notices" className="icon-btn relative" aria-label={labels.notifications}>
+          <Link href="/student/notices" className="icon-btn relative" aria-label={labels.notifications} title={labels.notifications}>
             <Bell size={20} />
             {bellCount > 0 && (
               <span className="absolute right-1.5 top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold text-white">

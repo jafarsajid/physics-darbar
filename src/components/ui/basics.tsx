@@ -100,3 +100,16 @@ export function ProgressRing({ value, size = 64, stroke = 6, label }: {
     </div>
   );
 }
+
+/** Icon + short value for metadata rows ("⏱ ৩০ মি", "👁 ৭/১২"). The label is for screen readers and hover. */
+export function Meta({ icon: Icon, label, children, tone = "muted", className = "" }: {
+  icon: React.ComponentType<{ size?: number; className?: string }>; label?: string; children: React.ReactNode;
+  tone?: "muted" | "warn" | "danger" | "ok" | "accent"; className?: string;
+}) {
+  const color = { muted: "text-muted", warn: "text-warn", danger: "text-danger", ok: "text-ok", accent: "text-accent" }[tone];
+  return (
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap ${color} ${className}`} title={label} aria-label={label}>
+      <Icon size={14} className="flex-none" /><span>{children}</span>
+    </span>
+  );
+}

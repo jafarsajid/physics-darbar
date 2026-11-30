@@ -2,7 +2,8 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, MoreHorizontal, Pencil, Search, Send, Trash2, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, CircleHelp, MoreHorizontal, Pencil, Search, Send, Timer, Trash2, X } from "lucide-react";
+import { Meta } from "@/components/ui/basics";
 import Link from "next/link";
 import Menu, { MenuItem } from "@/components/ui/Menu";
 import SlideOver from "@/components/ui/SlideOver";
@@ -31,10 +32,11 @@ export default function QuizHeader({ lang, quiz, kindLabel, context, chapters, c
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
           <h1 className="t-page">{quiz.title}</h1>
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span className="font-medium text-accent">{kindLabel}</span>
-            {" · "}{quiz.minutes ? `${num(quiz.minutes, lang)} ${t("qb.minutes")}` : t("qb.noLimit")}
-            {context && ` · ${context}`}
+            <Meta icon={CircleHelp} label={t("qb.tabQuestions")}>{num(count, lang)}</Meta>
+            <Meta icon={Timer} label={t("qb.time")}>{quiz.minutes ? `${num(quiz.minutes, lang)} ${t("sh.min")}` : t("qb.noTime")}</Meta>
+            {context && <Meta icon={BookOpen}>{context}</Meta>}
           </p>
           {chapters.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">{chapters.map((c) => <span key={c} className="chip !min-h-[28px] !py-0 text-xs">{c}</span>)}</div>

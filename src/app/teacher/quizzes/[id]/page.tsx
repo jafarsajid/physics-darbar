@@ -6,7 +6,7 @@ import { fmtDate, num, pick, type Key } from "@/lib/i18n/dict";
 import { getCatalog, programLabel } from "@/lib/programs";
 import { getSyllabus } from "@/lib/syllabus";
 import { EmptyState } from "@/components/ui/basics";
-import { BarChart3, Send } from "lucide-react";
+import { BarChart3, ListChecks, Send } from "lucide-react";
 import QuizEditor, { type EQuestion } from "./QuizEditor";
 import QuizHeader, { CancelAssignment } from "./QuizHeader";
 
@@ -76,9 +76,9 @@ export default async function QuizPage({ params, searchParams }: {
   const nAssign = (assignments ?? []).length;
   const nResults = (attempts ?? []).length;
   const tabs = [
-    { key: "questions", label: t("qb.tabQuestions"), n: items.length },
-    { key: "given", label: t("qb.tabGiven"), n: nAssign },
-    { key: "results", label: t("qb.tabResults"), n: nResults },
+    { key: "questions", label: t("qb.tabQuestions"), n: items.length, icon: ListChecks },
+    { key: "given", label: t("qb.tabGiven"), n: nAssign, icon: Send },
+    { key: "results", label: t("qb.tabResults"), n: nResults, icon: BarChart3 },
   ];
 
   return (
@@ -90,8 +90,8 @@ export default async function QuizPage({ params, searchParams }: {
       <nav className="no-scrollbar -mx-4 mb-5 flex gap-1 overflow-x-auto border-b border-border px-4 md:mx-0 md:px-0">
         {tabs.map((tb) => (
           <Link key={tb.key} href={`/teacher/quizzes/${id}${tb.key === "questions" ? "" : `?tab=${tb.key}`}`} scroll={false}
-            className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm ${tab === tb.key ? "border-accent font-semibold text-text" : "border-transparent text-muted hover:text-text"}`}>
-            {tb.label}
+            className={`-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm ${tab === tb.key ? "border-accent font-semibold text-text" : "border-transparent text-muted hover:text-text"}`}>
+            <tb.icon size={16} />{tb.label}
             {tb.n > 0 && <span className="num ml-1.5 rounded-full bg-surface-2 px-1.5 text-xs text-muted">{num(tb.n, lang)}</span>}
           </Link>
         ))}

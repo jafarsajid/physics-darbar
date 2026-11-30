@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   Archive, ChevronDown, ClipboardPaste, FolderPlus, Layers, MessageCircle, MoreHorizontal, Search,
-  UserPlus, Users, Copy, Check, X, KeyRound, Power, Trash2, Plus,
+  UserPlus, Users, Copy, Check, X, KeyRound, Power, Trash2, Plus, Hourglass, PowerOff, BookOpen,
 } from "lucide-react";
 import Menu, { MenuDivider, MenuItem } from "@/components/ui/Menu";
 import SlideOver from "@/components/ui/SlideOver";
@@ -101,7 +101,7 @@ export default function StudentsView({
         <section className="card mb-6 p-4">
           <div className="mb-3 flex items-start justify-between gap-3">
             <div><h2 className="t-section">{t("s2.archiveTitle")}</h2><p className="t-small text-muted">{t("s2.archiveSub")}</p></div>
-            <Link href="/teacher/students" className="icon-btn" aria-label={t("shell.close")}><X size={18} /></Link>
+            <Link href="/teacher/students" className="icon-btn" aria-label={t("shell.close")} title={t("shell.close")}><X size={18} /></Link>
           </div>
           <ul className="divide-y divide-border">
             {programRows.map((p) => (
@@ -163,14 +163,22 @@ export default function StudentsView({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{s.full_name}</span>
-                        <span className="t-small block truncate text-muted">
-                          @{s.username}
-                          {bNames && ` · ${bNames}`}
-                          <span className="hidden sm:inline">{scoped.length > 0 && ` · ${scoped.flatMap((e) => e.subjects).join(", ")}`}</span>
+                        <span className="t-small flex min-w-0 items-center gap-3 text-muted">
+                          <span className="num truncate">@{s.username}</span>
+                          {bNames && <span className="inline-flex min-w-0 items-center gap-1"><Layers size={13} className="flex-none" /><span className="truncate">{bNames}</span></span>}
+                          {scoped.length > 0 && <span className="hidden min-w-0 items-center gap-1 sm:inline-flex"><BookOpen size={13} className="flex-none" /><span className="truncate">{scoped.flatMap((e) => e.subjects).join(", ")}</span></span>}
                         </span>
                       </span>
-                      {s.must_change_password && <span className="hidden rounded-full border border-border px-2 text-xs leading-6 text-muted sm:inline">{t("s2.firstLogin")}</span>}
-                      {!s.is_active && <span className="rounded-full border border-border px-2 text-xs leading-6 text-muted">{t("s2.inactive")}</span>}
+                      {s.must_change_password && (
+                        <span title={t("s2.firstLogin")} className="inline-flex items-center gap-1 rounded-full border border-border px-2 text-xs leading-6 text-muted">
+                          <Hourglass size={12} /><span className="hidden sm:inline">{t("s2.firstLogin")}</span>
+                        </span>
+                      )}
+                      {!s.is_active && (
+                        <span title={t("s2.inactive")} className="inline-flex items-center gap-1 rounded-full border border-border px-2 text-xs leading-6 text-muted">
+                          <PowerOff size={12} /><span className="hidden sm:inline">{t("s2.inactive")}</span>
+                        </span>
+                      )}
                       <MoreHorizontal size={18} className="flex-none text-muted" />
                     </button>
                   </li>
@@ -555,7 +563,7 @@ function ProfilePanel({ student, onClose, lang, programs, batches }: {
                 <div className="font-medium">{e.label}</div>
                 <div className="t-small text-muted">{e.subjects.join(", ")}</div>
               </div>
-              <button type="button" className="icon-btn -m-2" aria-label={t("common.remove")} disabled={pending}
+              <button type="button" className="icon-btn -m-2" aria-label={t("common.remove")} title={t("common.remove")} disabled={pending}
                 onClick={() => run(() => unenroll(student.id, e.program_id))}><X size={16} /></button>
             </div>
           ))}

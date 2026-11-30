@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, Clock, Dumbbell, FileText, Target } from "lucide-react";
+import { ArrowRight, CalendarClock, CircleHelp, Dumbbell, FileText, Hourglass, Target, Timer, Trophy } from "lucide-react";
+import { Meta } from "@/components/ui/basics";
 import { fmtDate, num, translator, type Key, type Lang } from "@/lib/i18n/dict";
 import type { Task } from "@/lib/student-tasks";
 
@@ -20,10 +21,6 @@ export default function TaskCard({ task, lang, big = false }: { task: Task; lang
   const t = translator(lang);
   const Icon = ICON[task.kind] ?? FileText;
   const due = dueText(task, lang);
-  const meta = [
-    task.questions ? `${num(task.questions, lang)}${t("sh.questions")}` : null,
-    task.minutes ? `${num(task.minutes, lang)} ${t("sh.min")}` : null,
-  ].filter(Boolean).join(" · ");
   const canTake = task.status === "todo" || (task.status === "done" && task.attemptsUsed < task.max_attempts && (task.dueInMs ?? 1) > 0);
 
   return (
@@ -33,10 +30,13 @@ export default function TaskCard({ task, lang, big = false }: { task: Task; lang
           <Icon size={19} />
         </span>
         <div className="min-w-0">
-          <p className="t-small text-muted">{t(`kind.${task.kind}` as Key)}{meta && ` · ${meta}`}</p>
+          <p className="t-small text-muted">{t(`kind.${task.kind}` as Key)}</p>
           <p className={`${big ? "text-[17px]" : ""} font-semibold leading-snug`}>{task.title}</p>
-          <p className={`t-small mt-0.5 inline-flex items-center gap-1 ${due.urgent && task.status === "todo" ? "font-medium text-warn" : "text-muted"}`}>
-            <Clock size={13} />{due.text}
+          <p className="t-small mt-1 flex flex-wrap gap-x-3 gap-y-1">
+            {task.questions > 0 && <Meta icon={CircleHelp} label={t("qb.tabQuestions")}>{num(task.questions, lang)}</Meta>}
+            {task.minutes && <Meta icon={Timer} label={t("qb.time")}>{num(task.minutes, lang)} {t("sh.min")}</Meta>}
+            <Meta icon={due.urgent && task.status === "todo" ? Hourglass : CalendarClock} tone={due.urgent && task.status === "todo" ? "warn" : "muted"}
+              className={due.urgent && task.status === "todo" ? "font-medium" : ""}>{due.text}</Meta>
           </p>
           {task.instructions && <p className="t-small mt-1 text-muted">{task.instructions}</p>}
         </div>
@@ -44,7 +44,7 @@ export default function TaskCard({ task, lang, big = false }: { task: Task; lang
       <div className="flex items-center gap-2 sm:flex-none">
         {task.best && (
           <Link href={`/student/attempt/${task.best.id}`} className="btn-quiet btn-sm">
-            <span className="num">{num(task.best.score, lang)}/{num(task.best.max, lang)}</span> · {t("sh.seeResult")}
+            <Trophy size={15} className="text-accent" /><span className="num">{num(task.best.score, lang)}/{num(task.best.max, lang)}</span>
           </Link>
         )}
         {task.status === "missed" && <span className="t-small text-danger">{t("sh.missed")}</span>}

@@ -61,7 +61,7 @@ export default function PushPrompt({ lang, vapidKey, compact = false }: { lang: 
   }
 
   const later = compact && (
-    <button type="button" className="icon-btn -mr-2 -mt-2 flex-none" aria-label={t("push.later")}
+    <button type="button" className="icon-btn -mr-2 -mt-2 flex-none" aria-label={t("push.later")} title={t("push.later")}
       onClick={() => { try { localStorage.setItem("pd-push-later", "1"); } catch {} setState("hidden"); }}><X size={17} /></button>
   );
 

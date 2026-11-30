@@ -119,9 +119,9 @@ function QuestionCard({ q, n, lang, first, last, onUp, onDown, onRemove }: {
           </div>
         </div>
         <div className="-mr-2 -mt-2 flex flex-none flex-col">
-          <button type="button" className="icon-btn" aria-label={t("qb.up")} disabled={first} onClick={onUp}><ArrowUp size={17} /></button>
-          <button type="button" className="icon-btn" aria-label={t("qb.down")} disabled={last} onClick={onDown}><ArrowDown size={17} /></button>
-          <button type="button" className="icon-btn hover:!text-danger" aria-label={t("common.remove")} onClick={onRemove}><X size={17} /></button>
+          <button type="button" className="icon-btn" aria-label={t("qb.up")} title={t("qb.up")} disabled={first} onClick={onUp}><ArrowUp size={17} /></button>
+          <button type="button" className="icon-btn" aria-label={t("qb.down")} title={t("qb.down")} disabled={last} onClick={onDown}><ArrowDown size={17} /></button>
+          <button type="button" className="icon-btn hover:!text-danger" aria-label={t("common.remove")} title={t("common.remove")} onClick={onRemove}><X size={17} /></button>
         </div>
       </div>
     </li>

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { ClipboardList, Dumbbell, FileText, Plus, Target } from "lucide-react";
+import { CircleHelp, ClipboardList, Dumbbell, FileText, Plus, Send, Target, Timer } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n/server";
 import { getActiveProgram } from "@/lib/programs";
 import { num, type Key } from "@/lib/i18n/dict";
-import { EmptyState, PageHeader } from "@/components/ui/basics";
+import { EmptyState, Meta, PageHeader } from "@/components/ui/basics";
 
 const ICON = { practice: Dumbbell, quiz: FileText, exam: Target } as const;
 
@@ -54,12 +54,12 @@ export default async function QuizzesPage({ searchParams }: { searchParams: Prom
                   <Link href={`/teacher/quizzes/${q.id}`} className="card card-hover flex h-full flex-col gap-3 p-4">
                     <div className="flex items-center gap-2 text-sm text-muted">
                       <Icon size={16} className="text-accent" />{t(`kind.${q.kind}` as Key)}
-                      {q.time_limit_sec ? <span>· {num(Math.round(q.time_limit_sec / 60), lang)} {t("qb.minutes")}</span> : null}
                     </div>
                     <div className="font-semibold leading-snug">{q.title}</div>
-                    <div className="mt-auto flex items-center justify-between text-sm text-muted">
-                      <span>{num(nq, lang)}{t("qb.questionsN")}</span>
-                      <span>{na ? `${num(na, lang)}${t("qb.assignedTo")}` : t("qb.notAssigned")}</span>
+                    <div className="mt-auto flex items-center gap-4 text-sm">
+                      <Meta icon={CircleHelp} label={t("qb.tabQuestions")}>{num(nq, lang)}</Meta>
+                      {q.time_limit_sec ? <Meta icon={Timer} label={t("qb.time")}>{num(Math.round(q.time_limit_sec / 60), lang)} {t("sh.min")}</Meta> : null}
+                      <Meta icon={Send} label={t("qb.tabGiven")} tone={na ? "accent" : "muted"}>{na ? num(na, lang) : "—"}</Meta>
                     </div>
                   </Link>
                 </li>

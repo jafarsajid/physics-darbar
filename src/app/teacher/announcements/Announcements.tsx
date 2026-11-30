@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Bell, Eye, Loader2, Megaphone, MoreHorizontal, Pin, PinOff, Search, Send, Trash2 } from "lucide-react";
+import { Bell, CalendarDays, Eye, Loader2, Megaphone, MoreHorizontal, Pin, PinOff, Search, Send, Trash2, Users } from "lucide-react";
+import { Meta } from "@/components/ui/basics";
 import Menu, { MenuItem } from "@/components/ui/Menu";
 import { EmptyState } from "@/components/ui/basics";
 import { useToast } from "@/components/ui/Toast";
@@ -101,10 +102,10 @@ export default function Announcements({ lang, notices, batches, students, progra
                   </div>
                   {n.body && <p className="mt-1 whitespace-pre-line text-sm text-muted">{n.body}</p>}
                   <div className="t-small mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
-                    <span className="rounded-full bg-surface-2 px-2 leading-6">{n.target}</span>
-                    <span>{fmtDate(n.created_at, lang)}</span>
-                    <span className="inline-flex items-center gap-1"><Eye size={13} />{num(n.seen, lang)}/{num(n.total, lang)}</span>
-                    {n.push_sent > 0 && <span className="inline-flex items-center gap-1"><Bell size={13} />{num(n.push_sent, lang)}</span>}
+                    <Meta icon={Users}>{n.target}</Meta>
+                    <Meta icon={CalendarDays}>{fmtDate(n.created_at, lang)}</Meta>
+                    <Meta icon={Eye} label={t("an.seen")} tone={n.total > 0 && n.seen >= n.total ? "ok" : "muted"}>{num(n.seen, lang)}/{num(n.total, lang)}</Meta>
+                    {n.push_sent > 0 && <Meta icon={Bell} label={t("an.phones")}>{num(n.push_sent, lang)}</Meta>}
                   </div>
                 </div>
                 <Menu label="more" panelClassName="w-44" trigger={<span className="icon-btn -mr-2 -mt-2"><MoreHorizontal size={18} /></span>}>
