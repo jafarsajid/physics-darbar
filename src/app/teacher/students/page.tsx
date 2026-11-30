@@ -1,130 +1,84 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n/server";
-import { pick } from "@/lib/i18n/dict";
-import { catalogForClient, getCatalog, programLabel } from "@/lib/programs";
-import { ArchiveProgram, CreateBatchForm, CreateStudentsForm, ProgramForm, StudentRow } from "./forms";
+import { num, pick } from "@/lib/i18n/dict";
+import { catalogForClient, getActiveProgram, getCatalog, programLabel, subjectsForExam } from "@/lib/programs";
+import StudentsView, { type SBatch, type SStudent, type SProgram } from "./StudentsView";
 
-export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ program?: string }> }) {
-  const { program: filter } = await searchParams;
+/** Latin suffix for suggested usernames: HSC-28 → "h28", CSCA-27 → "c27". */
+function suffix(examCode: string, year: number) {
+  return `${examCode[0]}${String(year).slice(-2)}`;
+}
+
+export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ archived?: string }> }) {
+  const { archived } = await searchParams;
   const supabase = await createClient();
-  const [{ lang, t }, catalog, { data: batches }, { data: students }, { data: members }, { data: enrollments }, { data: batchSubjects }] =
+  const [{ lang, t }, catalog, active, { data: batches }, { data: students }, { data: members }, { data: enrollments }] =
     await Promise.all([
       getT(),
       getCatalog(),
+      getActiveProgram(),
       supabase.from("batches").select("id, name, program_id, is_private, schedule, is_active").order("created_at"),
-      supabase.from("profiles").select("id, full_name, username, medium, is_active, must_change_password")
+      supabase.from("profiles").select("id, full_name, username, is_active, must_change_password")
         .eq("role", "student").order("full_name"),
       supabase.from("batch_members").select("batch_id, student_id"),
       supabase.from("enrollments").select("student_id, program_id, subject_id"),
-      supabase.from("batch_subjects").select("batch_id, subject_id"),
     ]);
 
-  const client = catalogForClient(catalog, lang);
   const subjName = (id: string) => pick(catalog.subjects.find((s) => s.id === id), "name", lang);
-  const programs = catalog.programs;
-  const batchList = (batches ?? []).filter((b) => !filter || b.program_id === filter);
-  const enrolledIn = (sid: string) => (enrollments ?? []).filter((e) => e.student_id === sid);
-  const studentList = (students ?? []).filter((s) => !filter || enrolledIn(s.id).some((e) => e.program_id === filter));
-  const memberOf = (sid: string) => (members ?? []).filter((m) => m.student_id === sid).map((m) => m.batch_id);
-
-  const studentEnrollments = (sid: string) => {
-    const byProgram = new Map<string, string[]>();
-    enrolledIn(sid).forEach((e) => byProgram.set(e.program_id, [...(byProgram.get(e.program_id) ?? []), subjName(e.subject_id)]));
-    return [...byProgram.entries()].map(([program_id, subjects]) => {
-      const p = programs.find((x) => x.id === program_id);
-      return { program_id, label: p ? programLabel(p, catalog.exams, lang) : "?", subjects };
-    });
+  const labelOf = (pid: string) => {
+    const p = catalog.programs.find((x) => x.id === pid);
+    return p ? programLabel(p, catalog.exams, lang) : "?";
   };
 
-  const chip = (href: string, label: string, active: boolean) => (
-    <Link key={href} href={href}
-      className={`whitespace-nowrap rounded-full border px-3 py-1 text-sm ${active ? "border-accent bg-accent text-accent-text" : "border-border hover:bg-surface-2"}`}>
-      {label}
-    </Link>
-  );
+  const programs: SProgram[] = catalog.programs.filter((p) => !p.is_archived).map((p) => ({
+    id: p.id,
+    label: programLabel(p, catalog.exams, lang),
+    suffix: suffix(p.exam_code, p.session_year),
+    subjects: subjectsForExam(p.exam_code, catalog.exams, catalog.subjects).map((s) => ({ id: s.id, name: pick(s, "name", lang) })),
+  }));
 
+  const allBatches: SBatch[] = (batches ?? []).filter((b) => b.is_active !== false).map((b) => ({
+    id: b.id, name: b.name, program_id: b.program_id, is_private: b.is_private, schedule: b.schedule,
+    count: (members ?? []).filter((m) => m.batch_id === b.id).length,
+  }));
+
+  const allStudents: SStudent[] = (students ?? []).map((s) => {
+    const mine = (enrollments ?? []).filter((e) => e.student_id === s.id);
+    const byProgram = new Map<string, string[]>();
+    mine.forEach((e) => byProgram.set(e.program_id, [...(byProgram.get(e.program_id) ?? []), e.subject_id]));
+    return {
+      id: s.id, full_name: s.full_name, username: s.username,
+      is_active: s.is_active, must_change_password: s.must_change_password,
+      batch_ids: (members ?? []).filter((m) => m.student_id === s.id).map((m) => m.batch_id),
+      enrollments: [...byProgram.entries()].map(([program_id, ids]) => ({
+        program_id, label: labelOf(program_id), subject_ids: ids, subjects: ids.map(subjName),
+      })),
+    };
+  });
+
+  // Scope to the program picked in the sidebar ("room"); "all programs" shows everyone.
+  const scopedStudents = active ? allStudents.filter((s) => s.enrollments.some((e) => e.program_id === active.id)) : allStudents;
+  const scopedBatches = active ? allBatches.filter((b) => b.program_id === active.id) : allBatches;
+  const activeProgram = active ? programs.find((p) => p.id === active.id) ?? null : null;
+
+  const client = catalogForClient(catalog, lang);
+  const wizard = {
+    exams: catalog.exams.map((e) => ({
+      code: e.code, category: e.category, name: pick(e, "name", lang),
+      subjects: subjectsForExam(e.code, catalog.exams, catalog.subjects).map((s) => pick(s, "name", lang)),
+    })),
+    existing: catalog.programs.map((p) => ({ id: p.id, exam_code: p.exam_code, session_year: p.session_year, medium: p.medium })),
+  };
+  const programRows = catalog.programs.map((p) => ({
+    id: p.id, label: programLabel(p, catalog.exams, lang), archived: p.is_archived,
+    count: new Set((enrollments ?? []).filter((e) => e.program_id === p.id).map((e) => e.student_id)).size,
+  }));
+
+  const title = `${t("st.title")}${activeProgram ? ` · ${activeProgram.label}` : ""}`;
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t("st.title")}</h1>
-
-      {/* Program filter */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {chip("/teacher/students", t("prog.all"), !filter)}
-        {programs.filter((p) => !p.is_archived).map((p) => chip(`/teacher/students?program=${p.id}`, programLabel(p, catalog.exams, lang), filter === p.id))}
-      </div>
-
-      {programs.length === 0 ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div className="card p-4 text-sm text-muted">{t("prog.none")}</div>
-          <ProgramForm catalog={client} lang={lang} />
-        </div>
-      ) : (
-        <section className="grid gap-4 lg:grid-cols-3">
-          <CreateStudentsForm catalog={client} batches={batches ?? []} lang={lang} />
-          <CreateBatchForm catalog={client} lang={lang} />
-          <ProgramForm catalog={client} lang={lang} />
-        </section>
-      )}
-
-      {/* Programs overview */}
-      {programs.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold">{t("prog.title")}</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {programs.filter((p) => !filter || p.id === filter).map((p) => {
-              const nStudents = new Set((enrollments ?? []).filter((e) => e.program_id === p.id).map((e) => e.student_id)).size;
-              const nBatches = (batches ?? []).filter((b) => b.program_id === p.id).length;
-              return (
-                <div key={p.id} className={`card flex items-center justify-between p-4 ${p.is_archived ? "opacity-50" : ""}`}>
-                  <div>
-                    <div className="font-semibold">{programLabel(p, catalog.exams, lang)}</div>
-                    <div className="text-xs text-muted">
-                      {nStudents}{t("prog.studentsN")} · {nBatches}{t("prog.batchesN")}{p.is_archived && ` · ${t("prog.archived")}`}
-                    </div>
-                  </div>
-                  <ArchiveProgram id={p.id} archived={p.is_archived} lang={lang} />
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold">{t("st.batches")}</h2>
-        {batchList.length === 0 && <p className="text-sm text-muted">{filter ? t("prog.noBatchFor") : t("st.noBatch")}</p>}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {batchList.map((b) => {
-            const p = programs.find((x) => x.id === b.program_id);
-            const subs = (batchSubjects ?? []).filter((x) => x.batch_id === b.id).map((x) => subjName(x.subject_id));
-            return (
-              <div key={b.id} className="card p-4">
-                <div className="font-semibold">{b.name}</div>
-                <div className="text-sm text-muted">
-                  {p ? programLabel(p, catalog.exams, lang) : "—"}{b.is_private && ` · ${t("st.privateTag")}`}
-                </div>
-                {subs.length > 0 && <div className="mt-1 text-sm">{subs.join(", ")}</div>}
-                {b.schedule && <div className="mt-1 text-sm text-muted">{b.schedule}</div>}
-                <div className="mt-2 text-xs text-muted">
-                  {(members ?? []).filter((m) => m.batch_id === b.id).length} {t("common.people")}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold">{t("st.students")} ({studentList.length})</h2>
-        <div className="card divide-y divide-border">
-          {studentList.length === 0 && <p className="p-4 text-sm text-muted">{t("st.noStudent")}</p>}
-          {studentList.map((s) => (
-            <StudentRow key={s.id} student={s} batches={batches ?? []} memberOf={memberOf(s.id)}
-              enrollments={studentEnrollments(s.id)} catalog={client} lang={lang} />
-          ))}
-        </div>
-      </section>
-    </div>
+    <StudentsView lang={lang} title={title} countLabel={num(scopedStudents.length, lang)}
+      activeProgram={activeProgram} programs={programs} batches={scopedBatches} allBatches={allBatches}
+      students={scopedStudents} wizard={wizard} programRows={programRows} showArchive={archived === "1"}
+      hasAnyProgram={client.programs.length > 0} />
   );
 }

@@ -36,14 +36,14 @@ export async function createProgram(_: SimpleState, formData: FormData): Promise
   if (!exam_code || !session_year) return { error: t("prog.err.program") };
   const { error } = await createAdminClient().from("programs").insert({ exam_code, session_year, medium });
   if (error) return { error: error.code === "23505" ? t("prog.exists") : error.message };
-  revalidatePath("/teacher/students");
+  revalidatePath("/teacher", "layout");
   return { ok: true };
 }
 
 export async function setProgramArchived(programId: string, archived: boolean) {
   await requireTeacher();
   await createAdminClient().from("programs").update({ is_archived: archived }).eq("id", programId);
-  revalidatePath("/teacher/students");
+  revalidatePath("/teacher", "layout");
 }
 
 // ───────────────────────── batches
@@ -72,7 +72,7 @@ export async function createBatch(_: SimpleState, formData: FormData): Promise<S
   }).select("id").single();
   if (error || !batch) return { error: error?.message ?? "error" };
   await admin.from("batch_subjects").insert(subjectIds.map((subject_id) => ({ batch_id: batch.id, subject_id })));
-  revalidatePath("/teacher/students");
+  revalidatePath("/teacher", "layout");
   return { ok: true };
 }
 
@@ -130,7 +130,7 @@ export async function createStudents(_: CreateState, formData: FormData): Promis
     const r = await createOne(admin, name, username ?? "", program.medium, programId, subjectIds, batchId, t);
     if (typeof r === "string") failed.push(r); else created.push(r);
   }
-  revalidatePath("/teacher/students");
+  revalidatePath("/teacher", "layout");
   return { created, failed };
 }
 
@@ -140,13 +140,13 @@ export async function enrollStudent(studentId: string, programId: string, subjec
   if (!programId || subjectIds.length === 0) return;
   await createAdminClient().from("enrollments")
     .upsert(subjectIds.map((subject_id) => ({ student_id: studentId, program_id: programId, subject_id })));
-  revalidatePath("/teacher/students");
+  revalidatePath("/teacher", "layout");
 }
 
 export async function unenroll(studentId: string, programId: string) {
   await requireTeacher();
   await createAdminClient().from("enrollments").delete().eq("student_id", studentId).eq("program_id", programId);
-  revalidatePath("/teacher/students");
+  revalidatePath("/teacher", "layout");
 }
 
 export async function resetPassword(studentId: string): Promise<Credential | { error: string }> {
@@ -164,19 +164,19 @@ export async function resetPassword(studentId: string): Promise<Credential | { e
 export async function setActive(studentId: string, active: boolean) {
   await requireTeacher();
   await createAdminClient().from("profiles").update({ is_active: active }).eq("id", studentId);
-  revalidatePath("/teacher/students");
+  revalidatePath("/teacher", "layout");
 }
 
 export async function addToBatch(studentId: string, batchId: string) {
   await requireTeacher();
   await createAdminClient().from("batch_members").upsert({ batch_id: batchId, student_id: studentId });
-  revalidatePath("/teacher/students");
+  revalidatePath("/teacher", "layout");
 }
 
 export async function removeFromBatch(studentId: string, batchId: string) {
   await requireTeacher();
   await createAdminClient().from("batch_members").delete().eq("batch_id", batchId).eq("student_id", studentId);
-  revalidatePath("/teacher/students");
+  revalidatePath("/teacher", "layout");
 }
 
 /** Permanently removes a student: login, profile, enrolments, attempts and answers. Cannot be undone. */
@@ -186,5 +186,5 @@ export async function deleteStudent(studentId: string) {
   const { data: p } = await admin.from("profiles").select("role").eq("id", studentId).single();
   if (p?.role !== "student") return;              // never delete the mentor account from here
   await admin.auth.admin.deleteUser(studentId);   // profile and everything linked cascade from this
-  revalidatePath("/teacher/students");
+  revalidatePath("/teacher", "layout");
 }
