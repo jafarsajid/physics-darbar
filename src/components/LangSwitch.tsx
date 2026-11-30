@@ -1,20 +1,24 @@
 "use client";
 
+import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Lang } from "@/lib/i18n/dict";
 
+/** বাংলা | EN segmented switch. */
 export default function LangSwitch({ lang, className = "" }: { lang: Lang; className?: string }) {
   const router = useRouter();
+  const [pending, start] = useTransition();
   function set(next: Lang) {
+    if (next === lang) return;
     document.cookie = `pd-lang=${next}; path=/; max-age=31536000; samesite=lax`;
     document.documentElement.lang = next;
-    router.refresh();
+    start(() => router.refresh());
   }
   return (
-    <div className={`inline-flex overflow-hidden rounded-lg border border-border text-sm ${className}`}>
+    <div className={`inline-flex h-9 overflow-hidden rounded-[var(--radius-control)] border border-border text-sm ${pending ? "opacity-60" : ""} ${className}`}>
       {(["bn", "en"] as const).map((l) => (
-        <button key={l} type="button" onClick={() => set(l)}
-          className={`px-3 py-1.5 ${lang === l ? "bg-accent text-accent-text" : "hover:bg-surface-2"}`}>
+        <button key={l} type="button" onClick={() => set(l)} aria-pressed={lang === l}
+          className={`px-3 ${lang === l ? "bg-accent-soft font-semibold text-text" : "text-muted hover:bg-surface-2"}`}>
           {l === "bn" ? "বাংলা" : "EN"}
         </button>
       ))}

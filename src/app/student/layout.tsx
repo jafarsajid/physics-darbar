@@ -1,25 +1,25 @@
-import Shell, { type NavItem } from "@/components/Shell";
+import AppShell, { type NavSection, type TabItem } from "@/components/shell/AppShell";
 import { requireStudent } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
-
-export const dynamic = "force-dynamic";
+import { shellLabels } from "@/lib/shell-labels";
 
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
-  const me = await requireStudent();
-  const { lang, t } = await getT();
-  const nav: NavItem[] = [
-    { href: "/student", label: t("nav.home") },
-    { href: "/student/tasks", label: t("nav.tasks") },
-    { href: "/student/study", label: t("nav.learn") },
-    { href: "/student/roadmap", label: t("nav.roadmap"), soon: true },
-    { href: "/student/practice", label: t("nav.practice"), soon: true },
-    { href: "/student/report", label: t("nav.myReport"), soon: true },
-    { href: "/student/calendar", label: t("nav.calendar"), soon: true },
-  ];
+  const [me, { lang, t }] = await Promise.all([requireStudent(), getT()]);
+
+  // UX_SPEC §4.1 — the same five places on phone (bottom tabs) and desktop (sidebar).
+  const tabs = [
+    { href: "/student", label: t("nav.sHome"), icon: "home", exact: true },
+    { href: "/student/study", label: t("nav.sRead"), icon: "study" },
+    { href: "/student/practice", label: t("nav.sPractice"), icon: "practice", soon: true },
+    { href: "/student/tasks", label: t("nav.sTasks"), icon: "tasks" },
+    { href: "/student/me", label: t("nav.sMe"), icon: "me", soon: true },
+  ] as const;
+  const sections: NavSection[] = [{ items: [...tabs] }];
+
   return (
-    <Shell title={t("role.student")} user={me.full_name} nav={nav} lang={lang}
-      labels={{ logout: t("common.logout"), theme: t("common.theme"), soon: t("common.soon"), app: t("app.name") }}>
+    <AppShell variant="student" lang={lang} user={{ name: me.full_name, username: me.username }}
+      sections={sections} tabs={[...tabs] as TabItem[]} labels={shellLabels(t)}>
       {children}
-    </Shell>
+    </AppShell>
   );
 }

@@ -1,6 +1,8 @@
 import "server-only";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { pick, type Lang } from "@/lib/i18n/dict";
+import { loadExamsAndSubjects } from "@/lib/static-data";
+import { num, pick, type Lang } from "@/lib/i18n/dict";
 
 export type Category = "academic" | "admission" | "scholarship";
 export type Exam = {
@@ -14,24 +16,24 @@ export type SubjectRow = { id: string; code: string; name_bn: string; name_en: s
 
 export const CATEGORIES: Category[] = ["academic", "admission", "scholarship"];
 
-export async function getCatalog() {
+/** Exams + subjects come from the shared cache; programs are live (they change and RLS filters them). */
+export const getCatalog = cache(async () => {
   const supabase = await createClient();
-  const [{ data: exams }, { data: programs }, { data: subjects }] = await Promise.all([
-    supabase.from("exams").select("*").eq("is_active", true).order("position"),
+  const [{ exams, subjects }, { data: programs }] = await Promise.all([
+    loadExamsAndSubjects(),
     supabase.from("programs").select("*").order("session_year").order("exam_code"),
-    supabase.from("subjects").select("id, code, name_bn, name_en, exam, position").eq("is_active", true).order("position"),
   ]);
   return {
-    exams: (exams ?? []) as Exam[],
+    exams: exams as Exam[],
     programs: (programs ?? []) as Program[],
-    subjects: (subjects ?? []) as SubjectRow[],
+    subjects: subjects as SubjectRow[],
   };
-}
+});
 
 /** "HSC-28 · বাংলা" — short year so it reads like batch names people already use. */
 export function programLabel(p: Program, exams: Exam[], lang: Lang) {
   const exam = exams.find((e) => e.code === p.exam_code);
-  const short = String(p.session_year).slice(-2);
+  const short = num(String(p.session_year).slice(-2), lang);
   const version = p.medium === "bn" ? (lang === "bn" ? "বাংলা" : "Bangla") : (lang === "bn" ? "ইংরেজি" : "English");
   return `${exam ? pick(exam, "name", lang) : p.exam_code}-${short} · ${version}`;
 }
@@ -71,4 +73,22 @@ export async function getFilterData(lang: Lang) {
     })),
     syllabus,
   };
+}
+
+/**
+ * The program picked in the sidebar switcher (cookie), checked against the
+ * programs this user can actually see. null = "all programs".
+ */
+export async function getActiveProgram() {
+  const { cookies } = await import("next/headers");
+  const { PROGRAM_COOKIE } = await import("@/lib/program-cookie");
+  const id = (await cookies()).get(PROGRAM_COOKIE)?.value;
+  const cat = await getCatalog();
+  return cat.programs.find((p) => p.id === id && !p.is_archived) ?? null;
+}
+
+/** Short name without the version, e.g. "HSC-28". */
+export function programShort(p: Program, exams: Exam[], lang: Lang) {
+  const exam = exams.find((e) => e.code === p.exam_code);
+  return `${exam ? pick(exam, "name", lang) : p.exam_code}-${num(String(p.session_year).slice(-2), lang)}`;
 }

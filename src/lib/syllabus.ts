@@ -1,5 +1,5 @@
 import "server-only";
-import { createClient } from "@/lib/supabase/server";
+import { loadSyllabusRows } from "@/lib/static-data";
 import { pick, type Lang } from "@/lib/i18n/dict";
 
 export type TopicLite = { id: string; position: number; name_bn: string; name_en: string };
@@ -9,15 +9,10 @@ export type SubjectLite = {
   chapters: ChapterLite[];
 };
 
-/** Full syllabus tree, sorted. */
+/** Full syllabus tree, sorted. Served from the shared server cache (see static-data.ts). */
 export async function getSyllabus(): Promise<SubjectLite[]> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("subjects")
-    .select("id, code, name_bn, name_en, position, discipline, chapters(id, number, name_bn, name_en, topics(id, position, name_bn, name_en))")
-    .eq("is_active", true)
-    .order("position");
-  const subjects = (data ?? []) as SubjectLite[];
+  // Copy before sorting: the cached rows are shared between requests.
+  const subjects = structuredClone(await loadSyllabusRows()) as SubjectLite[];
   for (const s of subjects) {
     s.chapters.sort((a, b) => a.number - b.number);
     for (const c of s.chapters) c.topics.sort((a, b) => a.position - b.position);

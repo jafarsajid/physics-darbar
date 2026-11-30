@@ -141,8 +141,9 @@
 - [x] বাংলা/ইংরেজি পুরো সাইট, লগইন-প্রথম পাতা, অলিভ থিম
 
 **বাকি (ক্রম অনুযায়ী, `docs/UX_SPEC.md`):**
-- [ ] গতি ঠিক করা: Vercel region `sin1`, লোডিং স্কেলিটন, ক্যাশ, লগইন যাচাই একবার
-- [ ] পুরো UI/UX নতুন করে: ProgramSwitcher, তালিকা + SlideOver, Stepper (শিক্ষার্থী পাতা আগে)
+- [x] গতি ঠিক করা: Vercel region `sin1`, লোডিং স্কেলিটন, ক্যাশ, লগইন যাচাই একবার (`getClaims` + প্রোফাইল প্রতি অনুরোধে একবার), লিংকে চাপলেই স্পিনার
+- [x] ভিত (UX_SPEC ধাপ ১): AppShell, ProgramSwitcher, নতুন প্রোগ্রামের Stepper, SlideOver, Modal, ChoiceCard, ChipSelect, Toast, EmptyState, Skeleton, PageHeader, Progress, Menu, Ctrl+K (`src/components/ui`, `src/components/shell`)
+- [ ] শিক্ষার্থী ও ব্যাচ পাতা নতুন ভিতে: তালিকা + SlideOver (UX_SPEC ধাপ ২)
 - [ ] কুইজ বানানোর ধাপ, প্রশ্ন ব্যাংক (রিভিউ মোড, CQ), AI স্টুডিও
 - [ ] সিলেবাসে টিক ও অগ্রগতি, ড্যাশবোর্ড, রিপোর্ট, ক্যালেন্ডার, এনাউন্সমেন্ট
 - [ ] শিক্ষার্থী পোর্টাল (হোম, পড়া, প্র্যাকটিস, ফলাফল, আমি)

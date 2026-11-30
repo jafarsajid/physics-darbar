@@ -1,11 +1,11 @@
+import { Hammer } from "lucide-react";
+import { EmptyState } from "@/components/ui/basics";
 import { getT } from "@/lib/i18n/server";
 
 export default async function ComingSoon() {
   const { t } = await getT();
   return (
-    <div className="card p-6">
-      <h1 className="text-lg font-semibold">{t("common.soonTitle")}</h1>
-      <p className="mt-1 text-sm text-muted">{t("common.soonBody")}</p>
-    </div>
+    <EmptyState icon={<Hammer size={26} />} title={t("common.soonTitle")} body={t("common.soonBody")}
+      action={{ href: "/student", label: t("nav.sHome") }} />
   );
 }
