@@ -11,7 +11,7 @@ export type Variant = {
 };
 export type TemplateItem = {
   kind: "template"; id: string; visual?: { widget: string; params?: Record<string, unknown>; caption?: string }; vars: Record<string, { set?: number[]; int?: [number, number]; dec?: [number, number]; step?: number; nonzero?: boolean }>;
-  derived?: Record<string, string>; constraints?: string[]; variants: Variant[]; contexts?: Record<string, string>[]; concept?: string[];
+  derived?: Record<string, string>; constraints?: string[]; variants: Variant[]; contexts?: Record<string, string | number>[]; concept?: string[];
 };
 export type TheoryItem = { kind: "theory"; id: string; stems: string[]; options: string[]; answer: number; why_wrong?: Record<string, string>; explanation?: string[]; visual?: { widget: string; params?: Record<string, unknown>; caption?: string } };
 export type PoolItem = { kind: "statement_pool"; id: string; visual?: { widget: string; params?: Record<string, unknown>; caption?: string }; stems: { pick_true: string[]; pick_false?: string[] }; true: { text: string; why: string }[]; false: { text: string; why: string }[] };
@@ -212,7 +212,10 @@ export function buildItem(item: Item, seed: number, constants: Env = {}): Built 
   }
   const variant = r.pick(item.variants);
   const stem = r.pick(variant.stems);
-  const words = item.contexts?.length ? r.pick(item.contexts) : {};
+  // a context may carry numbers too (e.g. {"name": "CO₂", "M": 44}): numbers become values, text stays words
+  const ctx = (item.contexts?.length ? r.pick(item.contexts) : {}) as Record<string, string | number>;
+  const words: Record<string, string> = {}, ctxNums: Env = {};
+  for (const [k, v] of Object.entries(ctx)) { if (typeof v === "number") ctxNums[k] = v; else words[k] = v; }
   const formats: Record<string, string> = {};
   if (typeof variant.answer === "string" && /^[A-Za-z_]\w*$/.test(variant.answer.trim())) formats[variant.answer.trim()] = variant.format || "auto";
   const constraints = [...(item.constraints ?? []), ...(variant.constraints ?? [])];
@@ -220,7 +223,7 @@ export function buildItem(item: Item, seed: number, constants: Env = {}): Built 
   const doms = Object.fromEntries(names.map((n) => [n, domain(item.vars[n])]));
   if (names.some((n) => !doms[n].length)) return null;
   for (let k = 0; k < 400; k++) {
-    const env: Env = { ...constants };
+    const env: Env = { ...constants, ...ctxNums };
     for (const n of names) env[n] = r.pick(doms[n]);
     let ok = true;
     for (const [n, ex] of Object.entries(item.derived ?? {})) {
