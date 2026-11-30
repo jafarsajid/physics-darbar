@@ -83,7 +83,7 @@ language sql stable security definer set search_path = public as $$
     select topic_id from qgen_items where active and topic_id = any(p_topics)
     union all
     select topic_id from questions where format = 'mcq' and review_status = 'approved' and topic_id = any(p_topics)
-      and coalesce(source_note, '') not like 'csca-prep%'
+      and coalesce(source_note, '') not like 'csca-prep%' and coalesce(source_note, '') not like 'engine:%'
   ) x group by topic_id
 $$;
 revoke execute on function public.practice_counts(uuid[]) from public, anon;

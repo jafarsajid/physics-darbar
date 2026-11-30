@@ -82,8 +82,8 @@ function sci(x: number): [string, string] | null {
   if (Math.abs(m * 10 ** n - x) > 1e-9 * Math.abs(x) || Math.abs(m) >= 10) return null;
   const ms = js(m);
   if (n === 0) return [ms, ms];
-  const mp = ms === "1" ? "" : ms === "-1" ? "-" : ms;
-  return [`${ms}e${n}`, mp === "" || mp === "-" ? `${mp}10^{${n}}` : `${mp}\\times10^{${n}}`];
+  if (n > 0 && n <= 3 && near(x)) return [String(clean(x)), String(clean(x))];
+  return [`${ms}e${n}`, `${ms}\\times10^{${n}}`];
 }
 
 export function formatNumber(x: number, fmt = "auto"): Fmt {

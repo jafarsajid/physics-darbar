@@ -12,6 +12,9 @@ export const TARGET_MS = 75_000; // CSCA pace: 60 min ÷ 48 questions
 const LEVEL_FACTOR: Record<number, number> = { 1: 0.55, 2: 0.75, 3: 0.9, 4: 1 };
 export const BOX_DAYS = [0, 1, 3, 7, 14, 30];
 
+/** Bank rows that are frozen copies of engine items (kept for quizzes, skipped in practice). */
+export const isSnapshot = (note: string | null) => !!note && (note.startsWith("csca-prep") || note.startsWith("engine:"));
+
 export type PracticeQ = Built & { itemId: string; seed: number; level: number; topicId: string | null };
 
 export async function buildFor(itemId: string, seed: number): Promise<PracticeQ | null> {
@@ -40,11 +43,11 @@ export async function topicPool(topicId: string) {
   const admin = createAdminClient();
   const [{ data: items }, { data: qs }] = await Promise.all([
     admin.from("qgen_items").select("id").eq("topic_id", topicId).eq("active", true),
-    // engine snapshots (source "csca-prep · …") stay out: the engine makes fresher versions of them
-    admin.from("questions").select("id").eq("topic_id", topicId).eq("format", "mcq").eq("review_status", "approved")
-      .or("source_note.is.null,source_note.not.like.csca-prep*"),
+    admin.from("questions").select("id, source_note").eq("topic_id", topicId).eq("format", "mcq").eq("review_status", "approved"),
   ]);
-  return [...(items ?? []).map((i) => i.id), ...(qs ?? []).map((q) => `q:${q.id}`)];
+  // engine snapshots stay out of practice: the engine itself makes fresher versions of them
+  const bank = (qs ?? []).filter((q) => !isSnapshot(q.source_note));
+  return [...(items ?? []).map((i) => i.id), ...bank.map((q) => `q:${q.id}`)];
 }
 
 export async function pickNext(studentId: string, topicId: string) {
