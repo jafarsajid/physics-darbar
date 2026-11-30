@@ -10,14 +10,34 @@ export type Variant = {
   constraints?: string[]; distractors?: { expr?: string; text?: string; why?: string }[]; solution?: string[];
 };
 export type TemplateItem = {
-  kind: "template"; id: string; vars: Record<string, { set?: number[]; int?: [number, number]; dec?: [number, number]; step?: number; nonzero?: boolean }>;
+  kind: "template"; id: string; visual?: { widget: string; params?: Record<string, unknown>; caption?: string }; vars: Record<string, { set?: number[]; int?: [number, number]; dec?: [number, number]; step?: number; nonzero?: boolean }>;
   derived?: Record<string, string>; constraints?: string[]; variants: Variant[]; contexts?: Record<string, string>[]; concept?: string[];
 };
-export type TheoryItem = { kind: "theory"; id: string; stems: string[]; options: string[]; answer: number; why_wrong?: Record<string, string>; explanation?: string[] };
-export type PoolItem = { kind: "statement_pool"; id: string; stems: { pick_true: string[]; pick_false?: string[] }; true: { text: string; why: string }[]; false: { text: string; why: string }[] };
+export type TheoryItem = { kind: "theory"; id: string; stems: string[]; options: string[]; answer: number; why_wrong?: Record<string, string>; explanation?: string[]; visual?: { widget: string; params?: Record<string, unknown>; caption?: string } };
+export type PoolItem = { kind: "statement_pool"; id: string; visual?: { widget: string; params?: Record<string, unknown>; caption?: string }; stems: { pick_true: string[]; pick_false?: string[] }; true: { text: string; why: string }[]; false: { text: string; why: string }[] };
 export type Item = TemplateItem | TheoryItem | PoolItem;
 
-export type Built = { stem: string; options: string[]; correct: number; why: (string | null)[]; solution: string[]; concept: string[] };
+export type Visual = { widget: string; params: Record<string, unknown>; caption: string };
+export type Built = { stem: string; options: string[]; correct: number; why: (string | null)[]; solution: string[]; concept: string[]; visual?: Visual | null };
+
+/** Placeholders → plain numbers, for widget parameters ("{u}" → 4, "{=2*u}" → 8). */
+function renderPlain(s: string, values: Env, words: Record<string, string>) {
+  return s.replace(/\{(=?)([^{}|]+)(?:\|\w+)?\}/g, (m0, eq, body) => {
+    if (eq) { const v = evaluate(body, values); return Number.isFinite(v) ? String(Math.round(v * 1e9) / 1e9) : m0; }
+    if (body in words) return words[body];
+    if (body in values) return String(Math.round(values[body] * 1e9) / 1e9);
+    return m0;
+  });
+}
+function resolveParams(v: unknown, values: Env, words: Record<string, string>): unknown {
+  if (typeof v === "string") {
+    const s = renderPlain(v, values, words);
+    return /^-?\d+(\.\d+)?(e-?\d+)?$/i.test(s.trim()) ? Number(s) : s;
+  }
+  if (Array.isArray(v)) return v.map((x) => resolveParams(x, values, words));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveParams(x, values, words)]));
+  return v;
+}
 
 // ── seeded RNG (mulberry32 + FNV-1a sub-seeds)
 export function hash(s: string) {
@@ -172,9 +192,11 @@ export function buildItem(item: Item, seed: number, constants: Env = {}): Built 
     const stem = r.pick(item.stems);
     const wrongIdx = r.sample(item.options.map((_, i) => i).filter((i) => i !== item.answer), 3);
     const ww = item.why_wrong ?? {};
-    return finish(r, { display: item.options[item.answer], why: null },
+    const built = finish(r, { display: item.options[item.answer], why: null },
       wrongIdx.map((i) => ({ display: item.options[i], why: ww[String(i)] ?? "" })),
       item.explanation ?? [], [], stem);
+    if (item.visual?.widget) built.visual = { widget: item.visual.widget, params: item.visual.params ?? {}, caption: item.visual.caption ?? "" };
+    return built;
   }
   if (item.kind === "statement_pool") {
     const pickFalse = !!item.stems.pick_false?.length && item.true.length >= 3 && r.next() < 0.4;
@@ -183,8 +205,10 @@ export function buildItem(item: Item, seed: number, constants: Env = {}): Built 
     const right = r.pick(one), others = r.sample(three, 3);
     const stem = r.pick(pickFalse ? item.stems.pick_false! : item.stems.pick_true);
     const tag = (s: { text: string; why: string }, truth: boolean) => `${truth ? "True" : "False"}: ${s.why}`;
-    return finish(r, { display: right.text, why: null }, others.map((o) => ({ display: o.text, why: tag(o, pickFalse) })),
+    const built = finish(r, { display: right.text, why: null }, others.map((o) => ({ display: o.text, why: tag(o, pickFalse) })),
       [tag(right, !pickFalse)], [], stem);
+    if (item.visual?.widget) built.visual = { widget: item.visual.widget, params: item.visual.params ?? {}, caption: item.visual.caption ?? "" };
+    return built;
   }
   const variant = r.pick(item.variants);
   const stem = r.pick(variant.stems);
@@ -217,7 +241,15 @@ export function buildItem(item: Item, seed: number, constants: Env = {}): Built 
       if (!opt) continue;
       const solution = (variant.solution ?? []).map((l) => render(l, env, words, formats));
       const concept = (item.concept ?? []).map((l) => render(l, env, words, formats));
-      return finish(r, opt.correct, opt.wrong, solution, concept, text);
+      const built = finish(r, opt.correct, opt.wrong, solution, concept, text);
+      if (item.visual?.widget) {
+        built.visual = {
+          widget: item.visual.widget,
+          params: resolveParams(item.visual.params ?? {}, env, words) as Record<string, unknown>,
+          caption: item.visual.caption ? render(item.visual.caption, env, words, formats) : "",
+        };
+      }
+      return built;
     } catch (e) {
       if (e instanceof NotNice) continue;
       throw e;

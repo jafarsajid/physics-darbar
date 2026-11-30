@@ -7,7 +7,8 @@ import { newSeed } from "@/lib/qgen/build";
 import { renderMath } from "@/components/MathText";
 
 export type ShownQ = { itemId: string; seed: number; level: number; topicId: string | null; stemHtml: string; optionsHtml: string[] };
-export type Reveal = { correct: number; isCorrect: boolean; whyHtml: (string | null)[]; solutionHtml: string; conceptHtml: string | null };
+export type Reveal = { correct: number; isCorrect: boolean; whyHtml: (string | null)[]; solutionHtml: string; conceptHtml: string | null;
+  visual: { widget: string; params: Record<string, unknown>; captionHtml: string } | null };
 
 const md = (s: string) => renderMath(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 const show = (q: PracticeQ): ShownQ => ({
@@ -73,5 +74,6 @@ export async function answerQuestion(a: {
     whyHtml: q.why.map((w) => (w ? md(w) : null)),
     solutionHtml: md(q.solution.join("\n")),
     conceptHtml: q.concept.length ? md(q.concept.join(" ")) : null,
+    visual: q.visual ? { widget: q.visual.widget, params: q.visual.params, captionHtml: q.visual.caption ? md(q.visual.caption) : "" } : null,
   };
 }

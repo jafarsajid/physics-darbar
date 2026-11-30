@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { ArrowLeft, Check, ChevronRight, CircleHelp, Timer, X } from "lucide-react";
 import { answerQuestion, nextQuestion, type Reveal, type ShownQ } from "../actions";
+import Widget from "@/components/widgets/registry";
 
 type Conf = "sure" | "unsure" | "guess";
 type Text = Record<string, string>;
@@ -11,7 +12,7 @@ type Text = Record<string, string>;
 const TARGET = 75; // seconds per question
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export default function PracticeRunner({ mode, title, text }: { mode: { topicId: string } | { review: true }; title: string; text: Text }) {
+export default function PracticeRunner({ mode, title, text, lang }: { mode: { topicId: string } | { review: true }; title: string; text: Text; lang: "bn" | "en" }) {
   const review = "review" in mode;
   const [q, setQ] = useState<ShownQ | null>(null);
   const [loading, setLoading] = useState(true);
@@ -128,6 +129,7 @@ export default function PracticeRunner({ mode, title, text }: { mode: { topicId:
                 <div dangerouslySetInnerHTML={{ __html: reveal.solutionHtml }} />
                 {reveal.conceptHtml && <div className="mt-2 border-t border-border pt-2 text-muted" dangerouslySetInnerHTML={{ __html: reveal.conceptHtml }} />}
               </div>
+              {reveal.visual && <Widget name={reveal.visual.widget} params={reveal.visual.params} caption={reveal.visual.captionHtml} lang={lang} />}
               <button type="button" className="btn w-full" disabled={pending} onClick={load}>
                 {text["practice.next"]}<ChevronRight size={16} />
               </button>

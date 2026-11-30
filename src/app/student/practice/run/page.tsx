@@ -17,6 +17,7 @@ export default async function PracticeRun({ searchParams }: { searchParams: Prom
       mode={review || !topic ? { review: true } : { topicId: topic }}
       title={tp ? pick(tp, "name", lang) : t("practice.review")}
       text={text}
+      lang={lang}
     />
   );
 }

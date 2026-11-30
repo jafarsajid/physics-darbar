@@ -2,6 +2,7 @@ import { AlertTriangle, FlaskConical, Lightbulb, Shapes, Sigma } from "lucide-re
 import { renderMath } from "@/components/MathText";
 import { FIGS, parseParams } from "@/components/figs";
 import SimLauncher from "@/components/note/SimLauncher";
+import Widget from "@/components/widgets/registry";
 import { CqBlock, QuickCheck, Reveal } from "@/components/note/Widgets";
 
 /**
@@ -10,6 +11,7 @@ import { CqBlock, QuickCheck, Reveal } from "@/components/note/Widgets";
  *   ## Section                       → section (gets a chip in the top nav)
  *   ::fig[vec-add]{A=3 B=4 theta=60} caption     → figure drawn to scale from the numbers
  *   ::sim[river]{u=3 v=5} title                    → ▶ card that opens the live simulation
+ *   ::w[projectile] {"v0":20,"angle":45} || caption → interactive figure inline (see widgets/registry)
  *   :::type টাইপ ১: …  /  :::tip  /  :::mistake  /  :::formula   … :::   → coloured box
  *   :::example title  (problem) --- (solution) :::                       → solution hidden
  *   :::check  question / - [x] right / - [ ] wrong / > why  :::          → tap-to-check question
@@ -28,6 +30,7 @@ type Block =
   | { k: "math"; text: string }
   | { k: "sim"; name: string; params: Record<string, string>; title: string }
   | { k: "fig"; name: string; params: Record<string, string>; caption: string }
+  | { k: "w"; name: string; params: Record<string, unknown>; caption: string }
   | { k: "box"; kind: string; title: string; body: Block[] }
   | { k: "example"; title: string; problem: Block[]; solution: Block[] }
   | { k: "check"; q: Block[]; options: { text: string; ok: boolean }[]; explain: Block[] }
@@ -94,6 +97,11 @@ function parse(src: string): Block[] {
       i++;
       out.push(container(kind, title, body));
       continue;
+    }
+    if ((m = tline.match(/^::w\[([\w-]+)\]\s*(\{.*?\})\s*(?:\|\|\s*(.*))?$/))) {
+      let params: Record<string, unknown> = {};
+      try { params = JSON.parse(m[2]); } catch { /* bad params: draw with defaults */ }
+      out.push({ k: "w", name: m[1], params, caption: m[3] ?? "" }); i++; continue;
     }
     if ((m = tline.match(/^::sim\[([\w-]+)\](?:\{([^}]*)\})?\s*(.*)$/))) { out.push({ k: "sim", name: m[1], params: parseParams(m[2]), title: m[3] }); i++; continue; }
     if ((m = tline.match(/^::fig\[([\w-]+)\](?:\{([^}]*)\})?\s*(.*)$/))) { out.push({ k: "fig", name: m[1], params: parseParams(m[2]), caption: m[3] }); i++; continue; }
@@ -167,6 +175,7 @@ function Blocks({ blocks, lang, counter }: { blocks: Block[]; lang: Lang; counte
               </figure>
             ) : null;
           }
+          case "w": return <Widget key={idx} name={b.name} params={b.params} caption={b.caption ? inline(b.caption) : undefined} lang={lang} />;
           case "sim": return <SimLauncher key={idx} name={b.name} init={b.params} title={b.title} lang={lang} />;
           case "box": {
             const s = BOX[b.kind] ?? BOX.tip;
