@@ -747,6 +747,14 @@ const bn = {
   "disc.ict": "ICT",
   "disc.other": "অন্য",
   "syl.noChapters": "অধ্যায় নেই",
+  "nd.title": "AI দিয়ে খসড়া",
+  "nd.ph": "ঐচ্ছিক: কী জোর দেবে, কোন টাইপ · বইয়ের পাতার ছবি পেস্ট করা যায়",
+  "nd.go": "খসড়া বানাও",
+  "nd.working": "লিখছে…",
+  "nd.ready": "খসড়া তৈরি · দেখে সেভ করুন",
+  "nd.replace": "এখনকার লেখা বদলে যাবে। চালিয়ে যাবেন?",
+  "nd.write": "লেখা",
+  "nd.preview": "প্রিভিউ",
 } as const;
 
 export type Key = keyof typeof bn;
@@ -1482,6 +1490,14 @@ const en: Record<Key, string> = {
   "disc.ict": "ICT",
   "disc.other": "Other",
   "syl.noChapters": "No chapters",
+  "nd.title": "AI draft",
+  "nd.ph": "Optional: focus, types · paste book pages",
+  "nd.go": "Draft",
+  "nd.working": "Writing…",
+  "nd.ready": "Draft ready · review and save",
+  "nd.replace": "This replaces the current text. Continue?",
+  "nd.write": "Write",
+  "nd.preview": "Preview",
 };
 
 export const DICT: Record<Lang, Record<Key, string>> = { bn, en };
