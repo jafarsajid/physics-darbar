@@ -717,6 +717,16 @@ const bn = {
   "cq.needFigure": "চিত্র লাগবে · এডিটে ছবি দিন",
   "sh.noneYet": "এখনো কোনো কাজ দেওয়া হয়নি",
   "sh.nothingDue": "এখন জমা দেওয়ার কিছু নেই",
+  "cf.attach": "PDF যোগ",
+  "cf.added": "যোগ হয়েছে",
+  "cf.tooBig": "৫০ MB-এর বেশি",
+  "cf.badType": "শুধু PDF বা ছবি",
+  "cf.failed": "আপলোড হয়নি",
+  "sp.manage": "ম্যানেজ",
+  "sp.done": "জমা দিয়েছে",
+  "sp.avg": "গড়",
+  "sp.history": "ইতিহাস",
+  "sp.open": "চলছে",
 } as const;
 
 export type Key = keyof typeof bn;
@@ -1422,6 +1432,16 @@ const en: Record<Key, string> = {
   "cq.needFigure": "Needs a figure · add it in Edit",
   "sh.noneYet": "No work assigned yet",
   "sh.nothingDue": "Nothing due right now",
+  "cf.attach": "Add PDF",
+  "cf.added": "Added",
+  "cf.tooBig": "Over 50 MB",
+  "cf.badType": "PDF or image only",
+  "cf.failed": "Upload failed",
+  "sp.manage": "Manage",
+  "sp.done": "Done",
+  "sp.avg": "Average",
+  "sp.history": "History",
+  "sp.open": "Open",
 };
 
 export const DICT: Record<Lang, Record<Key, string>> = { bn, en };

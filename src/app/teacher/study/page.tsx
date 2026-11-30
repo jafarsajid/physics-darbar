@@ -4,6 +4,8 @@ import { getT } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n/dict";
 import { getFilterData } from "@/lib/programs";
 import ContextFilter, { type FilterValue } from "@/components/ContextFilter";
+import { chapterFiles } from "@/lib/files";
+import ChapterFiles from "./ChapterFiles";
 
 export default async function StudyHome({ searchParams }: { searchParams: Promise<FilterValue> }) {
   const value = await searchParams;
@@ -17,6 +19,7 @@ export default async function StudyHome({ searchParams }: { searchParams: Promis
   const { data: notes } = topicIds.length
     ? await supabase.from("topic_notes").select("topic_id, lang").in("topic_id", topicIds)
     : { data: [] as { topic_id: string; lang: string }[] };
+  const files = await chapterFiles(chapters.map((c) => c.id));
   const has = (id: string) => (notes ?? []).filter((n) => n.topic_id === id).map((n) => (n.lang === "bn" ? "বাং" : "EN"));
 
   return (
@@ -30,6 +33,7 @@ export default async function StudyHome({ searchParams }: { searchParams: Promis
       ) : chapters.map((c) => (
         <section key={c.id} className="card p-4">
           <h2 className="font-semibold">{c.number}. {pick(c, "name", lang)}</h2>
+          <div className="mt-2"><ChapterFiles chapterId={c.id} files={files.get(c.id) ?? []} lang={lang} /></div>
           <ol className="mt-2 space-y-1 pl-5 text-sm">
             {c.topics.map((tp) => (
               <li key={tp.id} className="list-decimal">

@@ -2114,3 +2114,355 @@ values
   ('answer-scripts',  'answer-scripts',  false, 4194304, array['image/jpeg', 'image/png', 'image/webp']),
   ('question-images', 'question-images', false, 4194304, array['image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do nothing;
+
+-- ═════ 0017_chapter_files.sql
+-- Chapter study files (the mentor's own formula notes etc., usually PDF).
+-- Students see them on the chapter in self-study; files are reached through signed URLs only.
+
+create table if not exists chapter_files (
+  id          uuid primary key default gen_random_uuid(),
+  chapter_id  uuid not null references chapters(id) on delete cascade,
+  title       text not null,
+  path        text not null,
+  size_bytes  bigint,
+  position    int not null default 0,
+  created_at  timestamptz not null default now()
+);
+create index if not exists chapter_files_chapter on chapter_files (chapter_id, position);
+
+alter table chapter_files enable row level security;
+create policy teacher_all on chapter_files for all using (private.is_teacher()) with check (private.is_teacher());
+create policy signed_in_read on chapter_files for select using (auth.uid() is not null);
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('study-files', 'study-files', false, 52428800, array['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do nothing;
+
+-- ═════ 0018_notes_v2_vectors_sample.sql
+-- Notes v2 (figures, simulations, types, board/admission samples): HSC Physics 1st paper,
+-- Chapter 2 (Vectors) — topic 2 (resultant) and topic 5 (river-boat, relative velocity).
+-- Every worked number checked by code.
+
+create function pg_temp.note(p_subject text, p_ch int, p_pos int, p_lang medium, p_body text) returns void
+language plpgsql as $f$
+declare tid uuid;
+begin
+  select t.id into tid from topics t join chapters c on c.id = t.chapter_id join subjects s on s.id = c.subject_id
+   where s.code = p_subject and c.number = p_ch and t.position = p_pos;
+  if tid is null then raise exception 'topic %/%/% not found', p_subject, p_ch, p_pos; end if;
+  insert into topic_notes (topic_id, lang, body) values (tid, p_lang, p_body)
+  on conflict (topic_id, lang) do update set body = excluded.body, updated_at = now();
+end $f$;
+
+select pg_temp.note('phy1', 2, 2, 'bn', $note$
+## বাস্তব উদাহরণ
+নদীর ঘাটে দুইজন একটা নৌকাকে দুই দড়ি দিয়ে টানছে। একজন 3 একক বলে সামনে, আরেকজন 4 একক বলে তার সাথে 60° কোণে। নৌকা কোনো একজনের দিকে যায় না, যায় দুজনের মাঝামাঝি একটা দিকে, আর জোরটাও 3 + 4 = 7 নয়। এই "আসল ফল"-টাই **লব্ধি**।
+
+::fig[vec-add]{A=3 B=4 theta=60} দুই দড়ির টান $\vec{A}$ ও $\vec{B}$, নৌকা চলে লব্ধি $\vec{R}$ বরাবর
+
+::sim[vec-add]{A=3 B=4 theta=60} লব্ধি: A, B আর কোণ বদলে নিজে দেখো
+
+## ধারণা ধাপে ধাপে
+**১. ত্রিভুজ সূত্র (মাথা-লেজ পদ্ধতি):** প্রথম ভেক্টরের মাথায় দ্বিতীয়টির লেজ বসাও। প্রথমটির লেজ থেকে দ্বিতীয়টির মাথা পর্যন্ত টানা ভেক্টরই লব্ধি।
+
+::fig[vec-add]{A=3 B=4 theta=60 mode=tri} ত্রিভুজ সূত্র: $\vec{R} = \vec{A} + \vec{B}$
+
+**২. সামান্তরিক সূত্র:** দুটি ভেক্টর একই বিন্দু থেকে আঁকো, সামান্তরিক সম্পূর্ণ করো। ওই বিন্দু থেকে কর্ণই লব্ধি। দুই পদ্ধতিতে উত্তর একই, শুধু আঁকার ধরন আলাদা।
+
+::fig[vec-add]{A=3 B=4 theta=60 mode=para} সামান্তরিক সূত্র: কর্ণ = লব্ধি
+
+**৩. বিয়োগ মানে উল্টো ভেক্টর যোগ:** $\vec{A} - \vec{B} = \vec{A} + (-\vec{B})$। $-\vec{B}$ মানে একই মান, উল্টো দিক।
+
+::fig[vec-add]{A=3 B=4 theta=60 mode=sub} $\vec{A} - \vec{B}$: $\vec{B}$-কে উল্টে যোগ
+
+## সূত্র ও প্রতিপাদন
+সামান্তরিকে $\vec{R}$-এর মাথা থেকে $\vec{A}$-এর বর্ধিত অংশে লম্ব টানলে দুটি উপাংশ পাই:
+- $\vec{A}$ বরাবর: $A + B\cos\theta$
+- লম্ব বরাবর: $B\sin\theta$
+
+পিথাগোরাস থেকে:
+$$R^2 = (A + B\cos\theta)^2 + (B\sin\theta)^2 = A^2 + B^2 + 2AB\cos\theta$$
+
+:::formula লব্ধির মান ও দিক
+$$R = \sqrt{A^2 + B^2 + 2AB\cos\theta}, \qquad \tan\alpha = \frac{B\sin\theta}{A + B\cos\theta}$$
+$\alpha$ = $\vec{A}$-এর সাথে লব্ধির কোণ।
+:::
+
+**বিশেষ ক্ষেত্র:**
+- $\theta = 0^\circ$: $R_{max} = A + B$
+- $\theta = 90^\circ$: $R = \sqrt{A^2 + B^2}$
+- $\theta = 180^\circ$: $R_{min} = |A - B|$
+- বিয়োগে শুধু $\cos\theta$-এর চিহ্ন বদলায়: $|\vec{A} - \vec{B}| = \sqrt{A^2 + B^2 - 2AB\cos\theta}$
+
+:::check
+3 N ও 4 N মানের দুটি বলের লব্ধি কোনটি **হতে পারে না**?
+- [ ] 1 N
+- [ ] 5 N
+- [ ] 7 N
+- [x] 8 N
+> লব্ধি থাকে $|A - B|$ থেকে $A + B$ পর্যন্ত, অর্থাৎ 1 N থেকে 7 N। 8 N সম্ভব না।
+:::
+
+## টাইপভিত্তিক সমাধান
+:::type টাইপ ১: দুটি ভেক্টর ও মধ্যবর্তী কোণ দেওয়া, লব্ধি বের করো
+সরাসরি সূত্রে বসাও। দিক চাইলে $\tan\alpha$ লাগবে।
+:::example $A = 3$, $B = 4$, $\theta = 60^\circ$। লব্ধির মান ও দিক?
+---
+$R = \sqrt{9 + 16 + 2 \times 3 \times 4 \times 0.5} = \sqrt{37} \approx 6.08$
+
+$\tan\alpha = \dfrac{4 \times 0.866}{3 + 4 \times 0.5} = \dfrac{3.464}{5} \Rightarrow \alpha \approx 34.7^\circ$ ($\vec{A}$-এর সাথে)
+:::
+:::
+
+:::type টাইপ ২: লব্ধি দেওয়া, কোণ বের করো
+$R^2$-এর সূত্র থেকে $\cos\theta$ আলাদা করো।
+:::example দুটি সমান বল $F$-এর লব্ধিও $F$। মধ্যবর্তী কোণ কত?
+---
+$F^2 = F^2 + F^2 + 2F^2\cos\theta \Rightarrow \cos\theta = -\tfrac12 \Rightarrow \theta = 120^\circ$
+:::
+:::
+
+:::type টাইপ ৩: লব্ধি একটি ভেক্টরের লম্ব
+লব্ধি $\vec{A}$-এর লম্ব হলে $\vec{A}$ বরাবর উপাংশ শূন্য: $A + B\cos\theta = 0$। তখন $R = B\sin\theta$।
+:::example $A = 5$, $B = 10$, লব্ধি $\vec{A}$-এর লম্ব। $\theta$ ও $R$?
+---
+$\cos\theta = -\tfrac{5}{10} = -\tfrac12 \Rightarrow \theta = 120^\circ$
+
+$R = 10 \sin 120^\circ \approx 8.66$। যাচাই: $\sqrt{25 + 100 - 50} = \sqrt{75} \approx 8.66$ ✓
+:::
+মনে রাখো: লব্ধি **ছোট** ভেক্টরের লম্ব হতে পারে, **বড়**টির লম্ব কখনো না, কারণ তখন $\cos\theta$-এর মান 1-এর বেশি লাগে।
+:::
+
+:::type টাইপ ৪: সর্বোচ্চ ও সর্বনিম্ন লব্ধি দেওয়া
+$A + B = R_{max}$, $A - B = R_{min}$, দুটো সমীকরণ সমাধান করো।
+:::example সর্বোচ্চ লব্ধি 17, সর্বনিম্ন 7। ভেক্টর দুটি লম্বভাবে থাকলে লব্ধি?
+---
+$A = 12$, $B = 5$; লম্বভাবে $R = \sqrt{144 + 25} = 13$
+:::
+:::
+
+## বোর্ডে যেভাবে আসে
+:::cq বোর্ড-ধাঁচ সিকিউ
+একটি বিন্দুতে 6 N ও 8 N মানের দুটি বল পরস্পর 60° কোণে ক্রিয়া করছে।
+ক) লব্ধি কাকে বলে?
+=> একাধিক ভেক্টর একসাথে যে ফল দেয়, সেই ফল একটিমাত্র ভেক্টর দিয়ে দিলে সেটিই লব্ধি।
+খ) দুটি অসমান মানের ভেক্টরের লব্ধি কখনো শূন্য হয় না কেন?
+=> লব্ধির সর্বনিম্ন মান $|A - B|$। $A \ne B$ হলে এটি শূন্যের বেশি, তাই লব্ধি শূন্য হতে পারে না।
+গ) লব্ধির মান ও 6 N বলের সাথে এর কোণ নির্ণয় করো।
+=> $R = \sqrt{36 + 64 + 2 \times 6 \times 8 \times 0.5} = \sqrt{148} \approx 12.17$ N
+=> $\tan\alpha = \dfrac{8 \times 0.866}{6 + 8 \times 0.5} = 0.693 \Rightarrow \alpha \approx 34.7^\circ$
+ঘ) বল দুটির মধ্যবর্তী কোণ বদলে লব্ধিকে 8 N বলের লম্ব করা সম্ভব কি? না হলে কোন বলের লম্ব করা সম্ভব? বিশ্লেষণ করো।
+=> 8 N-এর লম্ব হতে হলে $8 + 6\cos\theta = 0 \Rightarrow \cos\theta = -\tfrac43$, যা অসম্ভব ($|\cos\theta| \le 1$)।
+=> 6 N-এর লম্ব হতে হলে $6 + 8\cos\theta = 0 \Rightarrow \cos\theta = -0.75 \Rightarrow \theta \approx 138.6^\circ$; তখন $R = 8\sin\theta \approx 5.29$ N।
+=> সিদ্ধান্ত: লব্ধি শুধু ছোট বলের (6 N) লম্ব হতে পারে।
+:::
+
+:::check
+দুটি সমান মানের ভেক্টরের লব্ধি প্রতিটির সমান হলে মধ্যবর্তী কোণ—
+- [ ] 60°
+- [ ] 90°
+- [x] 120°
+- [ ] 180°
+> $A^2 = 2A^2(1 + \cos\theta) \Rightarrow \cos\theta = -\tfrac12$
+:::
+
+## ভর্তি পরীক্ষায় যেভাবে আসে
+ইঞ্জিনিয়ারিং ও ভার্সিটির প্রশ্নে সাধারণত সূত্র উল্টে কোণ বা অনুপাত বের করতে হয়, এক লাইনে।
+
+:::example দুটি সমান মানের ভেক্টরের লব্ধি প্রতিটির $\sqrt{3}$ গুণ। মধ্যবর্তী কোণ?
+---
+$3A^2 = 2A^2(1 + \cos\theta) \Rightarrow \cos\theta = \tfrac12 \Rightarrow \theta = 60^\circ$
+:::
+
+:::check
+$|\vec{A} + \vec{B}| = |\vec{A} - \vec{B}|$ হলে $\vec{A}$ ও $\vec{B}$-এর মধ্যবর্তী কোণ—
+- [ ] 0°
+- [ ] 45°
+- [x] 90°
+- [ ] 180°
+> বর্গ করলে $2AB\cos\theta = -2AB\cos\theta \Rightarrow \cos\theta = 0$
+:::
+
+## সাধারণ ভুল
+:::mistake
+- মান সরাসরি যোগ করা: 3 + 4 = 7 শুধু $\theta = 0^\circ$ হলে।
+- $\theta$ ভুল নেওয়া: সূত্রের $\theta$ হলো দুই ভেক্টরের **লেজ এক বিন্দুতে রেখে** মাঝের কোণ। ত্রিভুজে আঁকার ভেতরের কোণ নয়।
+- বিয়োগে $-2AB\cos\theta$ না লিখে $+$ লেখা।
+- দিক না বলা: লব্ধি চাইলে মান আর দিক দুটোই।
+:::
+
+## এক নজরে
+:::formula
+$R = \sqrt{A^2 + B^2 + 2AB\cos\theta}$ · $\tan\alpha = \dfrac{B\sin\theta}{A + B\cos\theta}$ · $|A - B| \le R \le A + B$ · $\vec{A} - \vec{B} = \vec{A} + (-\vec{B})$
+:::
+$note$);
+
+select pg_temp.note('phy1', 2, 5, 'bn', $note$
+## বাস্তব উদাহরণ
+মেঘনায় খেয়া পার হওয়ার সময় মাঝি নৌকার মুখ সোজা ওপারে রাখলেও নৌকা ঘাট থেকে অনেকটা ভাটিতে গিয়ে ঠেকে। কারণ নৌকা পানির সাপেক্ষে সামনে যায়, আর পানি নিজেই স্রোতের দিকে সরে। মাটির সাপেক্ষে নৌকার আসল বেগ = এই দুইয়ের **লব্ধি**।
+
+::fig[river]{u=3 v=5 theta=90 d=100} স্রোত $u$, স্থির পানিতে নৌকার বেগ $v$, ফলাফল $R$ বরাবর পথ
+
+::sim[river]{u=3 v=5 theta=90 d=100} নৌকা পার হওয়া: চালিয়ে দেখো কোথায় ঠেকে
+
+## ধারণা ধাপে ধাপে
+**১. আপেক্ষিক বেগ:** $B$-এর সাপেক্ষে $A$-এর বেগ $\vec{v}_{AB} = \vec{v}_A - \vec{v}_B$। ট্রেনে বসে পাশের ট্রেনকে ধীর বা উল্টো দিকে যেতে দেখা এই কারণেই।
+
+**২. নৌকার আসল বেগ:** $\vec{v}_{\text{মাটি}} = \vec{v} + \vec{u}$ ($\vec{v}$ = পানির সাপেক্ষে নৌকা, $\vec{u}$ = স্রোত)।
+
+**৩. বেগ ভেঙে দেখো:** $\theta$ = স্রোতের দিকের সাথে নৌকার মুখের কোণ।
+- আড়াআড়ি (পার হওয়ার দিকে): $v\sin\theta$। **সময় ঠিক করে শুধু এটিই।**
+- স্রোত বরাবর: $u + v\cos\theta$। ভাটিতে কতটা সরবে, ঠিক করে এটি।
+
+## সূত্র ও প্রতিপাদন
+নদীর প্রস্থ $d$ হলে আড়াআড়ি দূরত্ব $d$ যেতে সময়:
+$$t = \frac{d}{v\sin\theta}, \qquad x = (u + v\cos\theta)\,t$$
+
+:::formula দুই বিশেষ ক্ষেত্র
+**সবচেয়ে কম সময়ে পার:** $\theta = 90^\circ$ (মুখ সোজা ওপারে)
+$$t_{min} = \frac{d}{v}, \qquad x = \frac{ud}{v}$$
+**সবচেয়ে কম পথে (ঠিক বিপরীত ঘাটে):** $u + v\cos\theta = 0 \Rightarrow \cos\theta = -\dfrac{u}{v}$ (মুখ উজানের দিকে হেলানো)
+$$t = \frac{d}{\sqrt{v^2 - u^2}}$$
+:::
+
+::fig[river]{u=3 v=5 theta=126.87 d=100} ঠিক বিপরীত ঘাটে যেতে মুখ উজানে: $\cos\theta = -\tfrac35$
+
+> $v < u$ হলে ঠিক বিপরীত ঘাটে পৌঁছানো **অসম্ভব**, কারণ তখন $\cos\theta = -u/v$-এর মান $-1$-এর কম হয়ে যায়।
+
+:::check
+নৌকা সবচেয়ে কম সময়ে নদী পার হতে চাইলে মুখ রাখতে হবে—
+- [ ] স্রোতের দিকে হেলিয়ে
+- [x] তীরের লম্ব বরাবর
+- [ ] উজানের দিকে হেলিয়ে
+- [ ] স্রোতের বেগের উপর নির্ভর করে
+> সময় $= d/(v\sin\theta)$, যা সবচেয়ে কম যখন $\sin\theta = 1$। স্রোত শুধু ভাটিতে সরায়, সময় বদলায় না।
+:::
+
+## টাইপভিত্তিক সমাধান
+:::type টাইপ ১: সবচেয়ে কম সময়, ভাটিতে সরণ
+:::example $d = 100$ m, $u = 3$ m/s, $v = 5$ m/s। সবচেয়ে কম সময় ও সরণ?
+---
+$t = 100/5 = 20$ s; $x = 3 \times 20 = 60$ m ভাটিতে।
+:::
+:::
+
+:::type টাইপ ২: ঠিক বিপরীত ঘাটে পৌঁছানো
+:::example একই নদী ও নৌকা। ঠিক বিপরীত ঘাটে যেতে মুখ কোন দিকে, সময় কত?
+---
+$\cos\theta = -3/5 \Rightarrow \theta \approx 126.9^\circ$ (স্রোতের সাথে), অর্থাৎ লম্ব থেকে উজানে $36.9^\circ$।
+
+আড়াআড়ি বেগ $\sqrt{25 - 9} = 4$ m/s, তাই $t = 100/4 = 25$ s।
+:::
+:::
+
+:::type টাইপ ৩: উজান ও ভাটি
+ভাটিতে বেগ $v + u$, উজানে $v - u$।
+:::example একটি নৌকা ভাটিতে 10 km যায় 1 ঘণ্টায়, উজানে একই পথ ফেরে 2 ঘণ্টায়। নৌকা ও স্রোতের বেগ?
+---
+$v + u = 10$, $v - u = 5$ km/h $\Rightarrow v = 7.5$ km/h, $u = 2.5$ km/h
+:::
+:::
+
+:::type টাইপ ৪: বৃষ্টি ও ছাতা
+হাঁটা মানুষের সাপেক্ষে বৃষ্টির বেগ $\vec{v}_{rm} = \vec{v}_r - \vec{v}_m$। ছাতা ধরতে হয় এর উল্টো দিকে, অর্থাৎ সামনে হেলিয়ে।
+
+::fig[rain]{r=6 w=8} বৃষ্টি খাড়া 6 m/s, মানুষ 8 m/s → আপেক্ষিক বেগ সামনে থেকে তির্যক
+
+:::example বৃষ্টি খাড়াভাবে 6 m/s বেগে পড়ছে, মানুষ 8 m/s বেগে দৌড়াচ্ছে। ছাতা কোন কোণে ধরবে?
+---
+আপেক্ষিক বেগ $\sqrt{36 + 64} = 10$ m/s
+
+$\tan\alpha = 8/6 \Rightarrow \alpha \approx 53.1^\circ$। উল্লম্বের সাথে সামনের দিকে $53.1^\circ$ হেলিয়ে।
+:::
+:::
+
+## বোর্ডে যেভাবে আসে
+:::cq বোর্ড-ধাঁচ সিকিউ
+120 m চওড়া একটি নদীতে স্রোতের বেগ 3 m/s। স্থির পানিতে একটি নৌকার বেগ 5 m/s।
+ক) আপেক্ষিক বেগ কাকে বলে?
+=> একটি বস্তুর সাপেক্ষে অন্য বস্তুর বেগ: $\vec{v}_{AB} = \vec{v}_A - \vec{v}_B$।
+খ) মুখ সোজা ওপারে রাখলেও নৌকা ভাটিতে সরে যায় কেন?
+=> পানি নিজেই স্রোতের দিকে চলে, তাই মাটির সাপেক্ষে নৌকার বেগে স্রোতের উপাংশ $u$ যোগ হয়।
+গ) সবচেয়ে কম সময়ে পার হলে সময় ও ভাটিতে সরণ নির্ণয় করো।
+=> $t = 120/5 = 24$ s; $x = 3 \times 24 = 72$ m
+ঘ) মাঝি বলল, "ঠিক বিপরীত ঘাটেও উঠব, সময়ও সবচেয়ে কম লাগবে।" দুটি একসাথে সম্ভব কি? গাণিতিকভাবে বিশ্লেষণ করো।
+=> ঠিক বিপরীত ঘাটে যেতে আড়াআড়ি বেগ $\sqrt{25 - 9} = 4$ m/s, তাই সময় $120/4 = 30$ s।
+=> সবচেয়ে কম সময় 24 s, যা শুধু মুখ লম্ব রাখলে হয়, তখন ভাটিতে 72 m সরে।
+=> সিদ্ধান্ত: দুটি একসাথে সম্ভব নয়; কম পথ চাইলে বেশি সময় লাগবে।
+:::
+
+## ভর্তি পরীক্ষায় যেভাবে আসে
+:::example নৌকার বেগ স্রোতের দ্বিগুণ। ঠিক বিপরীত ঘাটে যেতে লম্বের সাথে উজানে কত কোণে চালাতে হবে?
+---
+$\cos\theta = -\tfrac{u}{2u} = -\tfrac12 \Rightarrow \theta = 120^\circ$ (স্রোতের সাথে), অর্থাৎ লম্ব থেকে উজানে $30^\circ$।
+:::
+
+:::check
+সবচেয়ে কম সময় $t_1$ আর সবচেয়ে কম পথের সময় $t_2$ হলে $t_2/t_1$—
+- [ ] $u/v$
+- [x] $v/\sqrt{v^2 - u^2}$
+- [ ] $\sqrt{v^2 - u^2}/v$
+- [ ] 1
+> $t_1 = d/v$, $t_2 = d/\sqrt{v^2 - u^2}$। $u = 3$, $v = 5$ হলে $25/20 = 1.25 = 5/4$ ✓
+:::
+
+## সাধারণ ভুল
+:::mistake
+- কোণ গুলিয়ে ফেলা: প্রশ্নে কোণ "স্রোতের সাথে" না "তীরের লম্বের সাথে", আগে দেখে নাও।
+- সময় বের করতে লব্ধি বেগ দিয়ে ভাগ করা। সময় = প্রস্থ ÷ **আড়াআড়ি** উপাংশ।
+- $v < u$ হলেও ঠিক বিপরীত ঘাটের উত্তর বের করার চেষ্টা।
+- বৃষ্টিতে ছাতা পেছনে হেলানো। আপেক্ষিক বেগ সামনে থেকে আসে, তাই ছাতা সামনে।
+:::
+
+## এক নজরে
+:::formula
+$\vec{v}_{AB} = \vec{v}_A - \vec{v}_B$ · $t = \dfrac{d}{v\sin\theta}$ · $x = (u + v\cos\theta)t$ · কম সময়: $\theta = 90^\circ$ · কম পথ: $\cos\theta = -u/v$, $t = \dfrac{d}{\sqrt{v^2 - u^2}}$
+:::
+$note$);
+
+-- ═════ 0019_ssc_syllabus.sql
+-- SSC (class 9–10) subjects the mentor teaches: Physics and Higher Mathematics (NCTB, 14 chapters each).
+-- Topics come with the notes, chapter by chapter.
+
+insert into subjects (code, exam, name_bn, name_en, position, discipline, discipline_bn) values
+  ('ssc_phy',   'ssc', 'পদার্থবিজ্ঞান', 'Physics', 20, 'physics', 'পদার্থবিজ্ঞান'),
+  ('ssc_hmath', 'ssc', 'উচ্চতর গণিত', 'Higher Mathematics', 21, 'math', 'উচ্চতর গণিত')
+on conflict (code) do nothing;
+
+insert into chapters (subject_id, number, name_bn, name_en)
+select s.id, x.n, x.bn, x.en from subjects s, (values
+  (1, 'ভৌত রাশি ও পরিমাপ', 'Physical quantities and measurement'),
+  (2, 'গতি', 'Motion'),
+  (3, 'বল', 'Force'),
+  (4, 'কাজ, ক্ষমতা ও শক্তি', 'Work, power and energy'),
+  (5, 'পদার্থের অবস্থা ও চাপ', 'States of matter and pressure'),
+  (6, 'বস্তুর উপর তাপের প্রভাব', 'Effect of heat on matter'),
+  (7, 'তরঙ্গ ও শব্দ', 'Waves and sound'),
+  (8, 'আলোর প্রতিফলন', 'Reflection of light'),
+  (9, 'আলোর প্রতিসরণ', 'Refraction of light'),
+  (10, 'স্থির তড়িৎ', 'Static electricity'),
+  (11, 'চল তড়িৎ', 'Current electricity'),
+  (12, 'বিদ্যুতের চৌম্বক ক্রিয়া', 'Magnetic effect of current'),
+  (13, 'আধুনিক পদার্থবিজ্ঞান ও ইলেকট্রনিক্স', 'Modern physics and electronics'),
+  (14, 'জীবন বাঁচাতে পদার্থবিজ্ঞান', 'Physics to save life')
+) as x(n, bn, en)
+where s.code = 'ssc_phy' and not exists (select 1 from chapters c where c.subject_id = s.id);
+
+insert into chapters (subject_id, number, name_bn, name_en)
+select s.id, x.n, x.bn, x.en from subjects s, (values
+  (1, 'সেট ও ফাংশন', 'Sets and functions'),
+  (2, 'বীজগাণিতিক রাশি', 'Algebraic expressions'),
+  (3, 'জ্যামিতি', 'Geometry'),
+  (4, 'জ্যামিতিক অঙ্কন', 'Geometric constructions'),
+  (5, 'সমীকরণ', 'Equations'),
+  (6, 'অসমতা', 'Inequalities'),
+  (7, 'অসীম ধারা', 'Infinite series'),
+  (8, 'ত্রিকোণমিতি', 'Trigonometry'),
+  (9, 'সূচকীয় ও লগারিদমীয় ফাংশন', 'Exponential and logarithmic functions'),
+  (10, 'দ্বিপদী বিস্তৃতি', 'Binomial expansion'),
+  (11, 'স্থানাঙ্ক জ্যামিতি', 'Coordinate geometry'),
+  (12, 'সমতলীয় ভেক্টর', 'Plane vectors'),
+  (13, 'ঘন জ্যামিতি', 'Solid geometry'),
+  (14, 'সম্ভাবনা', 'Probability')
+) as x(n, bn, en)
+where s.code = 'ssc_hmath' and not exists (select 1 from chapters c where c.subject_id = s.id);

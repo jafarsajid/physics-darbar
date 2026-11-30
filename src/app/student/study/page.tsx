@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n/dict";
 import { getSyllabus } from "@/lib/syllabus";
+import { chapterFiles } from "@/lib/files";
+import { FileDown } from "lucide-react";
 
 /** Only the subjects this student takes (enrolments + batch subjects). */
 export default async function StudentStudy({ searchParams }: { searchParams: Promise<{ subject?: string }> }) {
@@ -20,6 +22,7 @@ export default async function StudentStudy({ searchParams }: { searchParams: Pro
   const subjects = syllabus.filter((s) => mine.has(s.id));
   const subject = subjects.find((s) => s.id === chosen) ?? subjects[0];
 
+  const files = await chapterFiles(subject?.chapters.map((c) => c.id) ?? []);
   if (subjects.length === 0) return <p className="card p-4 text-sm text-muted">{t("study.noSubjects")}</p>;
 
   return (
@@ -36,6 +39,13 @@ export default async function StudentStudy({ searchParams }: { searchParams: Pro
       {subject?.chapters.map((c) => (
         <details key={c.id} className="card p-4">
           <summary className="cursor-pointer font-medium">{c.number}. {pick(c, "name", lang)}</summary>
+          {(files.get(c.id) ?? []).length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {files.get(c.id)!.map((f) => (
+                <a key={f.id} href={f.url} target="_blank" rel="noreferrer" className="btn-ghost btn-sm"><FileDown size={15} className="text-accent" />{f.title}</a>
+              ))}
+            </div>
+          )}
           <ol className="mt-2 space-y-1 pl-5 text-sm">
             {c.topics.map((tp) => (
               <li key={tp.id} className="list-decimal">

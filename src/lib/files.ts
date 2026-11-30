@@ -1,7 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type Bucket = "answer-scripts" | "question-images";
+export type Bucket = "answer-scripts" | "question-images" | "study-files";
 
 /** Short-lived links for private files. Files are only ever reached through the server. */
 export async function signedUrls(bucket: Bucket, paths: (string | null | undefined)[], seconds = 3600) {
@@ -25,4 +25,18 @@ export async function uploadImage(bucket: Bucket, path: string, base64: string, 
 
 export async function removeFiles(bucket: Bucket, paths: string[]) {
   if (paths.length) await createAdminClient().storage.from(bucket).remove(paths);
+}
+
+/** The mentor's files for these chapters, with short-lived download links. */
+export async function chapterFiles(chapterIds: string[]) {
+  const out = new Map<string, { id: string; title: string; url: string; size: number | null }[]>();
+  if (!chapterIds.length) return out;
+  const { data } = await createAdminClient().from("chapter_files").select("id, chapter_id, title, path, size_bytes")
+    .in("chapter_id", chapterIds).order("position").order("created_at");
+  const urls = await signedUrls("study-files", (data ?? []).map((f) => f.path), 6 * 3600);
+  for (const f of data ?? []) {
+    if (!out.has(f.chapter_id)) out.set(f.chapter_id, []);
+    out.get(f.chapter_id)!.push({ id: f.id, title: f.title, url: urls.get(f.path) ?? "", size: f.size_bytes });
+  }
+  return out;
 }

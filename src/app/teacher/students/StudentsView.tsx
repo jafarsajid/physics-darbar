@@ -5,7 +5,10 @@ import Link from "next/link";
 import {
   Archive, ChevronDown, ClipboardPaste, FolderPlus, Layers, MessageCircle, MoreHorizontal, Search,
   UserPlus, Users, Copy, Check, X, KeyRound, Power, Trash2, Plus, Hourglass, PowerOff, BookOpen,
+  FolderOpen, ChevronRight, CalendarClock, BarChart3, Settings2,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { setProgramCookie } from "@/lib/program-cookie";
 import Menu, { MenuDivider, MenuItem } from "@/components/ui/Menu";
 import SlideOver from "@/components/ui/SlideOver";
 import ChipSelect from "@/components/ui/ChipSelect";
@@ -53,6 +56,7 @@ export default function StudentsView({
   const [wizardOpen, setWizardOpen] = useState(false);
   const [tab, setTab] = useState<string>("all");
   const [q, setQ] = useState("");
+  const router = useRouter();
 
   const batchName = (id: string) => allBatches.find((b) => b.id === id)?.name;
   const visible = useMemo(() => {
@@ -141,6 +145,43 @@ export default function StudentsView({
             </label>
           </div>
 
+          {!activeProgram && programRows.filter((p) => !p.archived).length > 0 && tab === "all" && !q && (
+            <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {programRows.filter((p) => !p.archived).map((p) => (
+                <button key={p.id} type="button" onClick={() => { setProgramCookie(p.id); router.refresh(); }}
+                  className="card card-hover flex items-center gap-3 p-3 text-left">
+                  <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-accent-soft text-accent"><FolderOpen size={18} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{p.label}</span>
+                    <span className="t-small text-muted"><Users size={12} className="mr-1 inline" />{num(p.count, lang)} · <Layers size={12} className="mx-1 inline" />{num(allBatches.filter((b) => b.program_id === p.id).length, lang)}</span>
+                  </span>
+                  <ChevronRight size={18} className="text-muted" />
+                </button>
+              ))}
+            </div>
+          )}
+
+          {tab !== "all" && (() => {
+            const b = allBatches.find((x) => x.id === tab);
+            if (!b) return null;
+            const prog = programs.find((p) => p.id === b.program_id);
+            const subj = (prog?.subjects ?? []).filter((x) => b.subject_ids.includes(x.id)).map((x) => x.name);
+            return (
+              <div className="card mb-4 flex flex-wrap items-center gap-3 p-4">
+                <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-accent-soft text-accent"><Layers size={18} /></span>
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold">{b.name}</div>
+                  <div className="t-small flex flex-wrap gap-x-3 text-muted">
+                    <span><Users size={12} className="mr-1 inline" />{num(b.count, lang)}</span>
+                    {subj.length > 0 && <span><BookOpen size={12} className="mr-1 inline" />{subj.join(", ")}</span>}
+                    {b.schedule && <span><CalendarClock size={12} className="mr-1 inline" />{b.schedule}</span>}
+                  </div>
+                </div>
+                <Link href={`/teacher/reports?batch=${b.id}`} className="btn-ghost btn-sm"><BarChart3 size={15} />{t("nav.report")}</Link>
+              </div>
+            );
+          })()}
+
           {students.length === 0 ? (
             <EmptyState icon={<Users size={26} />} title={t("s2.noneInProgram")}
               action={<>
@@ -155,9 +196,9 @@ export default function StudentsView({
                 const scoped = activeProgram ? s.enrollments.filter((e) => e.program_id === activeProgram.id) : s.enrollments;
                 const bNames = s.batch_ids.map(batchName).filter(Boolean).join(", ");
                 return (
-                  <li key={s.id}>
-                    <button type="button" onClick={() => setPanel({ student: s.id })}
-                      className={`flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2 ${s.is_active ? "" : "opacity-55"}`}>
+                  <li key={s.id} className="flex items-center hover:bg-surface-2">
+                    <Link href={`/teacher/students/${s.id}`}
+                      className={`flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left ${s.is_active ? "" : "opacity-55"}`}>
                       <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-full text-sm font-semibold ${s.must_change_password ? "border border-dashed border-border text-muted" : "bg-accent-soft text-accent"}`}>
                         {s.full_name.trim()[0]?.toUpperCase()}
                       </span>
@@ -179,8 +220,9 @@ export default function StudentsView({
                           <PowerOff size={12} /><span className="hidden sm:inline">{t("s2.inactive")}</span>
                         </span>
                       )}
-                      <MoreHorizontal size={18} className="flex-none text-muted" />
-                    </button>
+                    </Link>
+                    <button type="button" className="icon-btn mx-2 flex-none" aria-label={t("s2.more")} title={t("s2.more")}
+                      onClick={() => setPanel({ student: s.id })}><MoreHorizontal size={18} /></button>
                   </li>
                 );
               })}
@@ -531,6 +573,19 @@ function BatchPanel({ open, onClose, lang, programs, activeProgram }: {
 
 // ───────────────────────── student profile
 
+/** "Manage" button on the student profile page: opens the same panel as the list's ⋯. */
+export function ManageStudent({ student, lang, programs, batches, label }: {
+  student: SStudent; lang: Lang; programs: SProgram[]; batches: SBatch[]; label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn-ghost" onClick={() => setOpen(true)}><Settings2 size={17} />{label}</button>
+      {open && <ProfilePanel student={student} onClose={() => setOpen(false)} lang={lang} programs={programs} batches={batches} />}
+    </>
+  );
+}
+
 function ProfilePanel({ student, onClose, lang, programs, batches }: {
   student: SStudent; onClose: () => void; lang: Lang; programs: SProgram[]; batches: SBatch[];
 }) {
@@ -542,6 +597,7 @@ function ProfilePanel({ student, onClose, lang, programs, batches }: {
   const [newProgram, setNewProgram] = useState("");
   const [newSubjects, setNewSubjects] = useState<string[]>([]);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const router = useRouter();
 
   const enrolledIds = student.enrollments.map((e) => e.program_id);
   const myBatches = batches.filter((b) => student.batch_ids.includes(b.id));
@@ -625,7 +681,7 @@ function ProfilePanel({ student, onClose, lang, programs, batches }: {
               <input className="input num" value={confirmDel} onChange={(e) => setConfirmDel(e.target.value)} />
               <div className="flex gap-2">
                 <button type="button" className="btn-danger btn-sm" disabled={pending || confirmDel !== student.username}
-                  onClick={() => start(async () => { await deleteStudent(student.id); toast(t("s2.deleted")); onClose(); })}>
+                  onClick={() => start(async () => { await deleteStudent(student.id); toast(t("s2.deleted")); onClose(); router.push("/teacher/students"); })}>
                   <Trash2 size={15} />{t("s2.delete")}
                 </button>
                 <button type="button" className="btn-quiet btn-sm" onClick={() => setConfirmDel(null)}>{t("common.cancel")}</button>
