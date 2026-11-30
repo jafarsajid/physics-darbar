@@ -715,6 +715,8 @@ const bn = {
   "cq.qLike": "এই ধাঁচে নতুন সিকিউ বানাও",
   "cq.aiAdded": "টা সিকিউ যোগ হয়েছে",
   "cq.needFigure": "চিত্র লাগবে · এডিটে ছবি দিন",
+  "sh.noneYet": "এখনো কোনো কাজ দেওয়া হয়নি",
+  "sh.nothingDue": "এখন জমা দেওয়ার কিছু নেই",
 } as const;
 
 export type Key = keyof typeof bn;
@@ -1418,6 +1420,8 @@ const en: Record<Key, string> = {
   "cq.qLike": "Make new CQs like these",
   "cq.aiAdded": "CQs added",
   "cq.needFigure": "Needs a figure · add it in Edit",
+  "sh.noneYet": "No work assigned yet",
+  "sh.nothingDue": "Nothing due right now",
 };
 
 export const DICT: Record<Lang, Record<Key, string>> = { bn, en };

@@ -1,4 +1,4 @@
-import { ClipboardList } from "lucide-react";
+import { Inbox } from "lucide-react";
 import { requireStudent } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 import { getMyTasks, sortTodo } from "@/lib/student-tasks";
@@ -15,7 +15,7 @@ export default async function Tasks() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader title={t("s.tasks")} />
-      {tasks.length === 0 && <EmptyState icon={<ClipboardList size={26} />} title={t("sh.allDone")} />}
+      {tasks.length === 0 && <EmptyState icon={<Inbox size={26} />} title={t("sh.noneYet")} />}
       {todo.length > 0 && (
         <section className="space-y-3"><h2 className="t-section">{t("sh.pending")}</h2>{todo.map((x) => <TaskCard key={x.id} task={x} lang={lang} />)}</section>
       )}

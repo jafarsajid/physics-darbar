@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Bell, PartyPopper, Pin } from "lucide-react";
+import { ArrowRight, Bell, PartyPopper, Inbox, CircleCheck, Pin } from "lucide-react";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getT } from "@/lib/i18n/server";
@@ -38,8 +38,10 @@ export default async function StudentHome() {
         </div>
         {todo.length === 0 ? (
           <div className="card flex items-center gap-3 p-4">
-            <PartyPopper size={22} className="flex-none text-accent" />
-            <p className="font-semibold">{t("sh.allDone")}</p>
+            {tasks.length === 0 ? <Inbox size={22} className="flex-none text-muted" />
+              : tasks.some((x) => x.status === "done") ? <PartyPopper size={22} className="flex-none text-accent" />
+              : <CircleCheck size={22} className="flex-none text-muted" />}
+            <p className="font-semibold">{t(tasks.length === 0 ? "sh.noneYet" : tasks.some((x) => x.status === "done") ? "sh.allDone" : "sh.nothingDue")}</p>
           </div>
         ) : (
           <div className="space-y-3">
