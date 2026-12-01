@@ -25,7 +25,7 @@ function sig3(x: number): [string, string] | null {
   if (!Number.isFinite(x)) return null;
   if (x === 0) return ["0", "0"];
   const n = Math.floor(Math.log10(Math.abs(x)) + 1e-12);
-  if (n >= -2 && n <= 4) { const v = Number(x.toPrecision(3)); const t = js(v); return [t, t]; }
+  if (n >= -3 && n <= 4) { const v = Number(x.toPrecision(3)); const t = js(v); return [t, t]; }
   const m = Number((x / 10 ** n).toPrecision(3));
   return [`${js(m)}e${n}`, `${js(m)}\\times10^{${n}}`];
 }
