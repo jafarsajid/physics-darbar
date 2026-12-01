@@ -85307,3 +85307,407 @@ Why not the others:
 
 > Ordered outcomes: total nᵏ, all different n(n−1)…(n−k+1).$j$ from q;
 
+-- CSCA Physics real-exam types: engine items + bank snapshots (part A).
+create function pg_temp.tid(p_subject text, p_ch int, p_pos int) returns uuid language sql as $f$ select t.id from topics t join chapters c on c.id = t.chapter_id join subjects s on s.id = c.subject_id where s.code = p_subject and c.number = p_ch and t.position = p_pos limit 1 $f$;
+insert into qgen_items (id, topic_id, kind, level, standard, lang, data) values ('PD.P2.7.p020', pg_temp.tid('csca_phy', 2, 7), 'statement_pool', 1, 'csca', 'en', $j${"kind":"statement_pool","id":"PD.P2.7.p020","topic":"P2.7","level":1,"stems":{"pick_true":["Which quantity is paired with its correct SI unit?"],"pick_false":["Which quantity is paired with an INCORRECT SI unit?"]},"true":[{"text":"magnetic flux density B — tesla (T)","why":"1 T = 1 N/(A·m)."},{"text":"magnetic flux Φ — weber (Wb)","why":"1 Wb = 1 T·m²."},{"text":"electric field strength — N/C (= V/m)","why":"E = F/q = U/d."},{"text":"capacitance — farad (F)","why":"C = Q/U."},{"text":"electric potential — volt (V)","why":"J/C."},{"text":"charge — coulomb (C)","why":"A·s."}],"false":[{"text":"magnetic flux density B — weber (Wb)","why":"Wb is for flux Φ; B is in tesla."},{"text":"magnetic flux Φ — tesla (T)","why":"T is for B; Φ = BS is in Wb."},{"text":"electric field strength — V·m","why":"V/m (volt per metre)."},{"text":"electric potential — N/C","why":"N/C is field strength; potential is in V."},{"text":"charge — ampere (A)","why":"A is current; charge is in C."}]}$j$::jsonb) on conflict (id) do update set data = excluded.data, topic_id = excluded.topic_id, level = excluded.level;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"electric field strength — V·m"},{"key":"b","text":"magnetic flux density B — tesla (T)"},{"key":"c","text":"electric potential — N/C"},{"key":"d","text":"magnetic flux density B — weber (Wb)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"electric field strength — V·m"},{"key":"b","text":"magnetic flux density B — tesla (T)"},{"key":"c","text":"electric potential — N/C"},{"key":"d","text":"magnetic flux density B — weber (Wb)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$True: 1 T = 1 N/(A·m).
+
+Why not the others:
+- **A:** False: V/m (volt per metre).
+- **C:** False: N/C is field strength; potential is in V.
+- **D:** False: Wb is for flux Φ; B is in tesla.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"charge — ampere (A)"},{"key":"b","text":"magnetic flux density B — tesla (T)"},{"key":"c","text":"magnetic flux Φ — tesla (T)"},{"key":"d","text":"electric potential — N/C"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"charge — ampere (A)"},{"key":"b","text":"magnetic flux density B — tesla (T)"},{"key":"c","text":"magnetic flux Φ — tesla (T)"},{"key":"d","text":"electric potential — N/C"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$True: 1 T = 1 N/(A·m).
+
+Why not the others:
+- **A:** False: A is current; charge is in C.
+- **C:** False: T is for B; Φ = BS is in Wb.
+- **D:** False: N/C is field strength; potential is in V.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"charge — ampere (A)"},{"key":"b","text":"electric potential — N/C"},{"key":"c","text":"capacitance — farad (F)"},{"key":"d","text":"magnetic flux Φ — tesla (T)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"charge — ampere (A)"},{"key":"b","text":"electric potential — N/C"},{"key":"c","text":"capacitance — farad (F)"},{"key":"d","text":"magnetic flux Φ — tesla (T)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$True: C = Q/U.
+
+Why not the others:
+- **A:** False: A is current; charge is in C.
+- **B:** False: N/C is field strength; potential is in V.
+- **D:** False: T is for B; Φ = BS is in Wb.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with an INCORRECT SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"magnetic flux Φ — tesla (T)"},{"key":"b","text":"charge — coulomb (C)"},{"key":"c","text":"capacitance — farad (F)"},{"key":"d","text":"magnetic flux Φ — weber (Wb)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with an INCORRECT SI unit?$j$ and x.options = $j$[{"key":"a","text":"magnetic flux Φ — tesla (T)"},{"key":"b","text":"charge — coulomb (C)"},{"key":"c","text":"capacitance — farad (F)"},{"key":"d","text":"magnetic flux Φ — weber (Wb)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["a"]'::jsonb, $j$False: T is for B; Φ = BS is in Wb.
+
+Why not the others:
+- **B:** True: A·s.
+- **C:** True: C = Q/U.
+- **D:** True: 1 Wb = 1 T·m².$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with an INCORRECT SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"magnetic flux density B — weber (Wb)"},{"key":"b","text":"charge — coulomb (C)"},{"key":"c","text":"capacitance — farad (F)"},{"key":"d","text":"electric potential — volt (V)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with an INCORRECT SI unit?$j$ and x.options = $j$[{"key":"a","text":"magnetic flux density B — weber (Wb)"},{"key":"b","text":"charge — coulomb (C)"},{"key":"c","text":"capacitance — farad (F)"},{"key":"d","text":"electric potential — volt (V)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["a"]'::jsonb, $j$False: Wb is for flux Φ; B is in tesla.
+
+Why not the others:
+- **B:** True: A·s.
+- **C:** True: C = Q/U.
+- **D:** True: J/C.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with an INCORRECT SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"magnetic flux density B — tesla (T)"},{"key":"b","text":"electric potential — volt (V)"},{"key":"c","text":"magnetic flux Φ — tesla (T)"},{"key":"d","text":"capacitance — farad (F)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with an INCORRECT SI unit?$j$ and x.options = $j$[{"key":"a","text":"magnetic flux density B — tesla (T)"},{"key":"b","text":"electric potential — volt (V)"},{"key":"c","text":"magnetic flux Φ — tesla (T)"},{"key":"d","text":"capacitance — farad (F)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$False: T is for B; Φ = BS is in Wb.
+
+Why not the others:
+- **A:** True: 1 T = 1 N/(A·m).
+- **B:** True: J/C.
+- **D:** True: C = Q/U.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with an INCORRECT SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"electric field strength — N/C (= V/m)"},{"key":"b","text":"electric field strength — V·m"},{"key":"c","text":"electric potential — volt (V)"},{"key":"d","text":"magnetic flux density B — tesla (T)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with an INCORRECT SI unit?$j$ and x.options = $j$[{"key":"a","text":"electric field strength — N/C (= V/m)"},{"key":"b","text":"electric field strength — V·m"},{"key":"c","text":"electric potential — volt (V)"},{"key":"d","text":"magnetic flux density B — tesla (T)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$False: V/m (volt per metre).
+
+Why not the others:
+- **A:** True: E = F/q = U/d.
+- **C:** True: J/C.
+- **D:** True: 1 T = 1 N/(A·m).$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"magnetic flux density B — weber (Wb)"},{"key":"b","text":"magnetic flux Φ — tesla (T)"},{"key":"c","text":"charge — coulomb (C)"},{"key":"d","text":"electric field strength — V·m"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"magnetic flux density B — weber (Wb)"},{"key":"b","text":"magnetic flux Φ — tesla (T)"},{"key":"c","text":"charge — coulomb (C)"},{"key":"d","text":"electric field strength — V·m"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$True: A·s.
+
+Why not the others:
+- **A:** False: Wb is for flux Φ; B is in tesla.
+- **B:** False: T is for B; Φ = BS is in Wb.
+- **D:** False: V/m (volt per metre).$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"magnetic flux Φ — tesla (T)"},{"key":"b","text":"magnetic flux density B — tesla (T)"},{"key":"c","text":"electric potential — N/C"},{"key":"d","text":"electric field strength — V·m"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"magnetic flux Φ — tesla (T)"},{"key":"b","text":"magnetic flux density B — tesla (T)"},{"key":"c","text":"electric potential — N/C"},{"key":"d","text":"electric field strength — V·m"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$True: 1 T = 1 N/(A·m).
+
+Why not the others:
+- **A:** False: T is for B; Φ = BS is in Wb.
+- **C:** False: N/C is field strength; potential is in V.
+- **D:** False: V/m (volt per metre).$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"charge — ampere (A)"},{"key":"b","text":"electric potential — N/C"},{"key":"c","text":"electric potential — volt (V)"},{"key":"d","text":"magnetic flux Φ — tesla (T)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"charge — ampere (A)"},{"key":"b","text":"electric potential — N/C"},{"key":"c","text":"electric potential — volt (V)"},{"key":"d","text":"magnetic flux Φ — tesla (T)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$True: J/C.
+
+Why not the others:
+- **A:** False: A is current; charge is in C.
+- **B:** False: N/C is field strength; potential is in V.
+- **D:** False: T is for B; Φ = BS is in Wb.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with an INCORRECT SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"electric potential — volt (V)"},{"key":"b","text":"electric field strength — N/C (= V/m)"},{"key":"c","text":"electric field strength — V·m"},{"key":"d","text":"capacitance — farad (F)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with an INCORRECT SI unit?$j$ and x.options = $j$[{"key":"a","text":"electric potential — volt (V)"},{"key":"b","text":"electric field strength — N/C (= V/m)"},{"key":"c","text":"electric field strength — V·m"},{"key":"d","text":"capacitance — farad (F)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$False: V/m (volt per metre).
+
+Why not the others:
+- **A:** True: J/C.
+- **B:** True: E = F/q = U/d.
+- **D:** True: C = Q/U.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with an INCORRECT SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"magnetic flux Φ — weber (Wb)"},{"key":"b","text":"magnetic flux Φ — tesla (T)"},{"key":"c","text":"capacitance — farad (F)"},{"key":"d","text":"electric potential — volt (V)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with an INCORRECT SI unit?$j$ and x.options = $j$[{"key":"a","text":"magnetic flux Φ — weber (Wb)"},{"key":"b","text":"magnetic flux Φ — tesla (T)"},{"key":"c","text":"capacitance — farad (F)"},{"key":"d","text":"electric potential — volt (V)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$False: T is for B; Φ = BS is in Wb.
+
+Why not the others:
+- **A:** True: 1 Wb = 1 T·m².
+- **C:** True: C = Q/U.
+- **D:** True: J/C.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"electric potential — N/C"},{"key":"b","text":"magnetic flux Φ — tesla (T)"},{"key":"c","text":"magnetic flux Φ — weber (Wb)"},{"key":"d","text":"magnetic flux density B — weber (Wb)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"electric potential — N/C"},{"key":"b","text":"magnetic flux Φ — tesla (T)"},{"key":"c","text":"magnetic flux Φ — weber (Wb)"},{"key":"d","text":"magnetic flux density B — weber (Wb)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$True: 1 Wb = 1 T·m².
+
+Why not the others:
+- **A:** False: N/C is field strength; potential is in V.
+- **B:** False: T is for B; Φ = BS is in Wb.
+- **D:** False: Wb is for flux Φ; B is in tesla.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with an INCORRECT SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"capacitance — farad (F)"},{"key":"b","text":"magnetic flux Φ — weber (Wb)"},{"key":"c","text":"charge — coulomb (C)"},{"key":"d","text":"electric field strength — V·m"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with an INCORRECT SI unit?$j$ and x.options = $j$[{"key":"a","text":"capacitance — farad (F)"},{"key":"b","text":"magnetic flux Φ — weber (Wb)"},{"key":"c","text":"charge — coulomb (C)"},{"key":"d","text":"electric field strength — V·m"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["d"]'::jsonb, $j$False: V/m (volt per metre).
+
+Why not the others:
+- **A:** True: C = Q/U.
+- **B:** True: 1 Wb = 1 T·m².
+- **C:** True: A·s.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"magnetic flux density B — weber (Wb)"},{"key":"b","text":"charge — ampere (A)"},{"key":"c","text":"electric potential — N/C"},{"key":"d","text":"magnetic flux Φ — weber (Wb)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"magnetic flux density B — weber (Wb)"},{"key":"b","text":"charge — ampere (A)"},{"key":"c","text":"electric potential — N/C"},{"key":"d","text":"magnetic flux Φ — weber (Wb)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["d"]'::jsonb, $j$True: 1 Wb = 1 T·m².
+
+Why not the others:
+- **A:** False: Wb is for flux Φ; B is in tesla.
+- **B:** False: A is current; charge is in C.
+- **C:** False: N/C is field strength; potential is in V.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with an INCORRECT SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"magnetic flux density B — tesla (T)"},{"key":"b","text":"electric field strength — N/C (= V/m)"},{"key":"c","text":"charge — ampere (A)"},{"key":"d","text":"electric potential — volt (V)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with an INCORRECT SI unit?$j$ and x.options = $j$[{"key":"a","text":"magnetic flux density B — tesla (T)"},{"key":"b","text":"electric field strength — N/C (= V/m)"},{"key":"c","text":"charge — ampere (A)"},{"key":"d","text":"electric potential — volt (V)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$False: A is current; charge is in C.
+
+Why not the others:
+- **A:** True: 1 T = 1 N/(A·m).
+- **B:** True: E = F/q = U/d.
+- **D:** True: J/C.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"magnetic flux density B — weber (Wb)"},{"key":"b","text":"electric potential — N/C"},{"key":"c","text":"electric potential — volt (V)"},{"key":"d","text":"electric field strength — V·m"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"magnetic flux density B — weber (Wb)"},{"key":"b","text":"electric potential — N/C"},{"key":"c","text":"electric potential — volt (V)"},{"key":"d","text":"electric field strength — V·m"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$True: J/C.
+
+Why not the others:
+- **A:** False: Wb is for flux Φ; B is in tesla.
+- **B:** False: N/C is field strength; potential is in V.
+- **D:** False: V/m (volt per metre).$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"electric field strength — V·m"},{"key":"b","text":"charge — coulomb (C)"},{"key":"c","text":"magnetic flux Φ — tesla (T)"},{"key":"d","text":"charge — ampere (A)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"electric field strength — V·m"},{"key":"b","text":"charge — coulomb (C)"},{"key":"c","text":"magnetic flux Φ — tesla (T)"},{"key":"d","text":"charge — ampere (A)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$True: A·s.
+
+Why not the others:
+- **A:** False: V/m (volt per metre).
+- **C:** False: T is for B; Φ = BS is in Wb.
+- **D:** False: A is current; charge is in C.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with an INCORRECT SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"magnetic flux Φ — weber (Wb)"},{"key":"b","text":"magnetic flux density B — tesla (T)"},{"key":"c","text":"capacitance — farad (F)"},{"key":"d","text":"charge — ampere (A)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with an INCORRECT SI unit?$j$ and x.options = $j$[{"key":"a","text":"magnetic flux Φ — weber (Wb)"},{"key":"b","text":"magnetic flux density B — tesla (T)"},{"key":"c","text":"capacitance — farad (F)"},{"key":"d","text":"charge — ampere (A)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["d"]'::jsonb, $j$False: A is current; charge is in C.
+
+Why not the others:
+- **A:** True: 1 Wb = 1 T·m².
+- **B:** True: 1 T = 1 N/(A·m).
+- **C:** True: C = Q/U.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with an INCORRECT SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"electric potential — N/C"},{"key":"b","text":"charge — coulomb (C)"},{"key":"c","text":"magnetic flux density B — tesla (T)"},{"key":"d","text":"electric potential — volt (V)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with an INCORRECT SI unit?$j$ and x.options = $j$[{"key":"a","text":"electric potential — N/C"},{"key":"b","text":"charge — coulomb (C)"},{"key":"c","text":"magnetic flux density B — tesla (T)"},{"key":"d","text":"electric potential — volt (V)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["a"]'::jsonb, $j$False: N/C is field strength; potential is in V.
+
+Why not the others:
+- **B:** True: A·s.
+- **C:** True: 1 T = 1 N/(A·m).
+- **D:** True: J/C.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"electric potential — N/C"},{"key":"b","text":"capacitance — farad (F)"},{"key":"c","text":"electric field strength — V·m"},{"key":"d","text":"charge — ampere (A)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"electric potential — N/C"},{"key":"b","text":"capacitance — farad (F)"},{"key":"c","text":"electric field strength — V·m"},{"key":"d","text":"charge — ampere (A)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$True: C = Q/U.
+
+Why not the others:
+- **A:** False: N/C is field strength; potential is in V.
+- **C:** False: V/m (volt per metre).
+- **D:** False: A is current; charge is in C.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with an INCORRECT SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"electric potential — N/C"},{"key":"b","text":"magnetic flux density B — tesla (T)"},{"key":"c","text":"magnetic flux Φ — weber (Wb)"},{"key":"d","text":"charge — coulomb (C)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with an INCORRECT SI unit?$j$ and x.options = $j$[{"key":"a","text":"electric potential — N/C"},{"key":"b","text":"magnetic flux density B — tesla (T)"},{"key":"c","text":"magnetic flux Φ — weber (Wb)"},{"key":"d","text":"charge — coulomb (C)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["a"]'::jsonb, $j$False: N/C is field strength; potential is in V.
+
+Why not the others:
+- **B:** True: 1 T = 1 N/(A·m).
+- **C:** True: 1 Wb = 1 T·m².
+- **D:** True: A·s.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"charge — ampere (A)"},{"key":"b","text":"electric field strength — N/C (= V/m)"},{"key":"c","text":"magnetic flux Φ — tesla (T)"},{"key":"d","text":"electric field strength — V·m"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"charge — ampere (A)"},{"key":"b","text":"electric field strength — N/C (= V/m)"},{"key":"c","text":"magnetic flux Φ — tesla (T)"},{"key":"d","text":"electric field strength — V·m"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$True: E = F/q = U/d.
+
+Why not the others:
+- **A:** False: A is current; charge is in C.
+- **C:** False: T is for B; Φ = BS is in Wb.
+- **D:** False: V/m (volt per metre).$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"electric potential — N/C"},{"key":"b","text":"magnetic flux Φ — tesla (T)"},{"key":"c","text":"electric field strength — N/C (= V/m)"},{"key":"d","text":"charge — ampere (A)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"electric potential — N/C"},{"key":"b","text":"magnetic flux Φ — tesla (T)"},{"key":"c","text":"electric field strength — N/C (= V/m)"},{"key":"d","text":"charge — ampere (A)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$True: E = F/q = U/d.
+
+Why not the others:
+- **A:** False: N/C is field strength; potential is in V.
+- **B:** False: T is for B; Φ = BS is in Wb.
+- **D:** False: A is current; charge is in C.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with an INCORRECT SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"magnetic flux density B — tesla (T)"},{"key":"b","text":"electric potential — volt (V)"},{"key":"c","text":"capacitance — farad (F)"},{"key":"d","text":"magnetic flux density B — weber (Wb)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with an INCORRECT SI unit?$j$ and x.options = $j$[{"key":"a","text":"magnetic flux density B — tesla (T)"},{"key":"b","text":"electric potential — volt (V)"},{"key":"c","text":"capacitance — farad (F)"},{"key":"d","text":"magnetic flux density B — weber (Wb)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["d"]'::jsonb, $j$False: Wb is for flux Φ; B is in tesla.
+
+Why not the others:
+- **A:** True: 1 T = 1 N/(A·m).
+- **B:** True: J/C.
+- **C:** True: C = Q/U.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"electric potential — N/C"},{"key":"b","text":"electric field strength — V·m"},{"key":"c","text":"charge — ampere (A)"},{"key":"d","text":"magnetic flux Φ — weber (Wb)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"electric potential — N/C"},{"key":"b","text":"electric field strength — V·m"},{"key":"c","text":"charge — ampere (A)"},{"key":"d","text":"magnetic flux Φ — weber (Wb)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["d"]'::jsonb, $j$True: 1 Wb = 1 T·m².
+
+Why not the others:
+- **A:** False: N/C is field strength; potential is in V.
+- **B:** False: V/m (volt per metre).
+- **C:** False: A is current; charge is in C.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with an INCORRECT SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"electric potential — volt (V)"},{"key":"b","text":"magnetic flux density B — weber (Wb)"},{"key":"c","text":"electric field strength — N/C (= V/m)"},{"key":"d","text":"charge — coulomb (C)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with an INCORRECT SI unit?$j$ and x.options = $j$[{"key":"a","text":"electric potential — volt (V)"},{"key":"b","text":"magnetic flux density B — weber (Wb)"},{"key":"c","text":"electric field strength — N/C (= V/m)"},{"key":"d","text":"charge — coulomb (C)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$False: Wb is for flux Φ; B is in tesla.
+
+Why not the others:
+- **A:** True: J/C.
+- **C:** True: E = F/q = U/d.
+- **D:** True: A·s.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with an INCORRECT SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"magnetic flux Φ — weber (Wb)"},{"key":"b","text":"electric field strength — N/C (= V/m)"},{"key":"c","text":"electric field strength — V·m"},{"key":"d","text":"capacitance — farad (F)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with an INCORRECT SI unit?$j$ and x.options = $j$[{"key":"a","text":"magnetic flux Φ — weber (Wb)"},{"key":"b","text":"electric field strength — N/C (= V/m)"},{"key":"c","text":"electric field strength — V·m"},{"key":"d","text":"capacitance — farad (F)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$False: V/m (volt per metre).
+
+Why not the others:
+- **A:** True: 1 Wb = 1 T·m².
+- **B:** True: E = F/q = U/d.
+- **D:** True: C = Q/U.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"electric field strength — V·m"},{"key":"b","text":"magnetic flux density B — weber (Wb)"},{"key":"c","text":"charge — ampere (A)"},{"key":"d","text":"capacitance — farad (F)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"electric field strength — V·m"},{"key":"b","text":"magnetic flux density B — weber (Wb)"},{"key":"c","text":"charge — ampere (A)"},{"key":"d","text":"capacitance — farad (F)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["d"]'::jsonb, $j$True: C = Q/U.
+
+Why not the others:
+- **A:** False: V/m (volt per metre).
+- **B:** False: Wb is for flux Φ; B is in tesla.
+- **C:** False: A is current; charge is in C.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$Which quantity is paired with its correct SI unit?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 2, $j$[{"key":"a","text":"charge — ampere (A)"},{"key":"b","text":"electric potential — N/C"},{"key":"c","text":"magnetic flux density B — weber (Wb)"},{"key":"d","text":"charge — coulomb (C)"}]$j$::jsonb, 'engine:PD.P2.7.p020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 7) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$Which quantity is paired with its correct SI unit?$j$ and x.options = $j$[{"key":"a","text":"charge — ampere (A)"},{"key":"b","text":"electric potential — N/C"},{"key":"c","text":"magnetic flux density B — weber (Wb)"},{"key":"d","text":"charge — coulomb (C)"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["d"]'::jsonb, $j$True: A·s.
+
+Why not the others:
+- **A:** False: A is current; charge is in C.
+- **B:** False: N/C is field strength; potential is in V.
+- **C:** False: Wb is for flux Φ; B is in tesla.$j$ from q;
+insert into qgen_items (id, topic_id, kind, level, standard, lang, data) values ('PD.P2.2.t020', pg_temp.tid('csca_phy', 2, 2), 'template', 2, 'csca', 'en', $j${"kind":"template","id":"PD.P2.2.t020","topic":"P2.2","level":2,"vars":{"q":{"set":[1,2,4]},"m":{"set":[1,2,4]},"E":{"set":[100,200,500,1000]},"d":{"set":[0.1,0.2,0.5]}},"variants":[{"stems":["A particle of charge {q}×10⁻⁶ C and mass {m}×10⁻³ kg starts from rest in a uniform electric field of {E} N/C (ignore gravity). What is its acceleration?"],"answer":"q*E/m/1000","unit":"m/s²","format":"auto","distractors":[{"expr":"q*E/m","why":"Watch the powers of ten: 10⁻⁶/10⁻³ = 10⁻³."},{"expr":"q*E/1000000","why":"That is the force; divide by m."},{"expr":"m*E/q/1000","why":"a = qE/m."}],"solution":["F = qE = {q}×10⁻⁶ × {E} N.","a = F/m = {=q*E/m/1000} m/s²."]},{"stems":["A particle of charge {q}×10⁻⁶ C starts from rest and moves {d} m along a uniform field of {E} N/C (ignore gravity). How much kinetic energy does it gain?"],"answer":"q*E*d/1000000","unit":"J","format":"sci","distractors":[{"expr":"q*E/1000000","why":"That is the force; multiply by the distance."},{"expr":"q*E*d","why":"q = {q}×10⁻⁶ C."},{"expr":"q*E*d/2000000","why":"W = qEd, no ½."}],"solution":["W = qEd = {q}×10⁻⁶ × {E} × {d}.","ΔE_k = W = {=q*E*d/1000000|sci} J."]}],"concept":["In a uniform field: F = qE, a = qE/m, W = qEd = qU."]}$j$::jsonb) on conflict (id) do update set data = excluded.data, topic_id = excluded.topic_id, level = excluded.level;
+
+-- CSCA Physics real-exam types: bank snapshots (part B).
+create function pg_temp.tid(p_subject text, p_ch int, p_pos int) returns uuid language sql as $f$ select t.id from topics t join chapters c on c.id = t.chapter_id join subjects s on s.id = c.subject_id where s.code = p_subject and c.number = p_ch and t.position = p_pos limit 1 $f$;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 4×10⁻⁶ C and mass 2×10⁻³ kg starts from rest in a uniform electric field of 200 N/C (ignore gravity). What is its acceleration?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"400 m/s²"},{"key":"b","text":"0.1 m/s²"},{"key":"c","text":"0.4 m/s²"},{"key":"d","text":"$8\\times10^{-4}$ m/s²"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 4×10⁻⁶ C and mass 2×10⁻³ kg starts from rest in a uniform electric field of 200 N/C (ignore gravity). What is its acceleration?$j$ and x.options = $j$[{"key":"a","text":"400 m/s²"},{"key":"b","text":"0.1 m/s²"},{"key":"c","text":"0.4 m/s²"},{"key":"d","text":"$8\\times10^{-4}$ m/s²"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$F = qE = 4×10⁻⁶ × 200 N.
+a = F/m = 0.4 m/s².
+
+Why not the others:
+- **A:** Watch the powers of ten: 10⁻⁶/10⁻³ = 10⁻³.
+- **B:** a = qE/m.
+- **D:** That is the force; divide by m.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 1×10⁻⁶ C and mass 1×10⁻³ kg starts from rest in a uniform electric field of 200 N/C (ignore gravity). What is its acceleration?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"200 m/s²"},{"key":"b","text":"0.2 m/s²"},{"key":"c","text":"$2\\times10^{-4}$ m/s²"},{"key":"d","text":"0.4 m/s²"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 1×10⁻⁶ C and mass 1×10⁻³ kg starts from rest in a uniform electric field of 200 N/C (ignore gravity). What is its acceleration?$j$ and x.options = $j$[{"key":"a","text":"200 m/s²"},{"key":"b","text":"0.2 m/s²"},{"key":"c","text":"$2\\times10^{-4}$ m/s²"},{"key":"d","text":"0.4 m/s²"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$F = qE = 1×10⁻⁶ × 200 N.
+a = F/m = 0.2 m/s².
+
+Why not the others:
+- **A:** Watch the powers of ten: 10⁻⁶/10⁻³ = 10⁻³.
+- **C:** That is the force; divide by m.
+- **D:** A common slip value — recheck each step.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 1×10⁻⁶ C and mass 1×10⁻³ kg starts from rest in a uniform electric field of 1000 N/C (ignore gravity). What is its acceleration?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"1000 m/s²"},{"key":"b","text":"2 m/s²"},{"key":"c","text":"$1\\times10^{-3}$ m/s²"},{"key":"d","text":"1 m/s²"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 1×10⁻⁶ C and mass 1×10⁻³ kg starts from rest in a uniform electric field of 1000 N/C (ignore gravity). What is its acceleration?$j$ and x.options = $j$[{"key":"a","text":"1000 m/s²"},{"key":"b","text":"2 m/s²"},{"key":"c","text":"$1\\times10^{-3}$ m/s²"},{"key":"d","text":"1 m/s²"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["d"]'::jsonb, $j$F = qE = 1×10⁻⁶ × 1000 N.
+a = F/m = 1 m/s².
+
+Why not the others:
+- **A:** Watch the powers of ten: 10⁻⁶/10⁻³ = 10⁻³.
+- **B:** A common slip value — recheck each step.
+- **C:** That is the force; divide by m.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 1×10⁻⁶ C starts from rest and moves 0.1 m along a uniform field of 100 N/C (ignore gravity). How much kinetic energy does it gain?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"10 J"},{"key":"b","text":"$1\\times10^{-5}$ J"},{"key":"c","text":"$1\\times10^{-4}$ J"},{"key":"d","text":"$5\\times10^{-6}$ J"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 1×10⁻⁶ C starts from rest and moves 0.1 m along a uniform field of 100 N/C (ignore gravity). How much kinetic energy does it gain?$j$ and x.options = $j$[{"key":"a","text":"10 J"},{"key":"b","text":"$1\\times10^{-5}$ J"},{"key":"c","text":"$1\\times10^{-4}$ J"},{"key":"d","text":"$5\\times10^{-6}$ J"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$W = qEd = 1×10⁻⁶ × 100 × 0.1.
+ΔE_k = W = $1\times10^{-5}$ J.
+
+Why not the others:
+- **A:** q = 1×10⁻⁶ C.
+- **C:** That is the force; multiply by the distance.
+- **D:** W = qEd, no ½.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 4×10⁻⁶ C and mass 4×10⁻³ kg starts from rest in a uniform electric field of 100 N/C (ignore gravity). What is its acceleration?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"0.2 m/s²"},{"key":"b","text":"100 m/s²"},{"key":"c","text":"$4\\times10^{-4}$ m/s²"},{"key":"d","text":"0.1 m/s²"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 4×10⁻⁶ C and mass 4×10⁻³ kg starts from rest in a uniform electric field of 100 N/C (ignore gravity). What is its acceleration?$j$ and x.options = $j$[{"key":"a","text":"0.2 m/s²"},{"key":"b","text":"100 m/s²"},{"key":"c","text":"$4\\times10^{-4}$ m/s²"},{"key":"d","text":"0.1 m/s²"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["d"]'::jsonb, $j$F = qE = 4×10⁻⁶ × 100 N.
+a = F/m = 0.1 m/s².
+
+Why not the others:
+- **A:** A common slip value — recheck each step.
+- **B:** Watch the powers of ten: 10⁻⁶/10⁻³ = 10⁻³.
+- **C:** That is the force; divide by m.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 4×10⁻⁶ C and mass 4×10⁻³ kg starts from rest in a uniform electric field of 200 N/C (ignore gravity). What is its acceleration?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"$8\\times10^{-4}$ m/s²"},{"key":"b","text":"200 m/s²"},{"key":"c","text":"0.2 m/s²"},{"key":"d","text":"0.4 m/s²"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 4×10⁻⁶ C and mass 4×10⁻³ kg starts from rest in a uniform electric field of 200 N/C (ignore gravity). What is its acceleration?$j$ and x.options = $j$[{"key":"a","text":"$8\\times10^{-4}$ m/s²"},{"key":"b","text":"200 m/s²"},{"key":"c","text":"0.2 m/s²"},{"key":"d","text":"0.4 m/s²"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$F = qE = 4×10⁻⁶ × 200 N.
+a = F/m = 0.2 m/s².
+
+Why not the others:
+- **A:** That is the force; divide by m.
+- **B:** Watch the powers of ten: 10⁻⁶/10⁻³ = 10⁻³.
+- **D:** A common slip value — recheck each step.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 2×10⁻⁶ C starts from rest and moves 0.5 m along a uniform field of 100 N/C (ignore gravity). How much kinetic energy does it gain?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"$1\\times10^{-4}$ J"},{"key":"b","text":"$5\\times10^{-5}$ J"},{"key":"c","text":"$2\\times10^{-4}$ J"},{"key":"d","text":"100 J"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 2×10⁻⁶ C starts from rest and moves 0.5 m along a uniform field of 100 N/C (ignore gravity). How much kinetic energy does it gain?$j$ and x.options = $j$[{"key":"a","text":"$1\\times10^{-4}$ J"},{"key":"b","text":"$5\\times10^{-5}$ J"},{"key":"c","text":"$2\\times10^{-4}$ J"},{"key":"d","text":"100 J"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["a"]'::jsonb, $j$W = qEd = 2×10⁻⁶ × 100 × 0.5.
+ΔE_k = W = $1\times10^{-4}$ J.
+
+Why not the others:
+- **B:** W = qEd, no ½.
+- **C:** That is the force; multiply by the distance.
+- **D:** q = 2×10⁻⁶ C.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 4×10⁻⁶ C and mass 1×10⁻³ kg starts from rest in a uniform electric field of 200 N/C (ignore gravity). What is its acceleration?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"0.8 m/s²"},{"key":"b","text":"800 m/s²"},{"key":"c","text":"0.05 m/s²"},{"key":"d","text":"$8\\times10^{-4}$ m/s²"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 4×10⁻⁶ C and mass 1×10⁻³ kg starts from rest in a uniform electric field of 200 N/C (ignore gravity). What is its acceleration?$j$ and x.options = $j$[{"key":"a","text":"0.8 m/s²"},{"key":"b","text":"800 m/s²"},{"key":"c","text":"0.05 m/s²"},{"key":"d","text":"$8\\times10^{-4}$ m/s²"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["a"]'::jsonb, $j$F = qE = 4×10⁻⁶ × 200 N.
+a = F/m = 0.8 m/s².
+
+Why not the others:
+- **B:** Watch the powers of ten: 10⁻⁶/10⁻³ = 10⁻³.
+- **C:** a = qE/m.
+- **D:** That is the force; divide by m.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 4×10⁻⁶ C starts from rest and moves 0.2 m along a uniform field of 200 N/C (ignore gravity). How much kinetic energy does it gain?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"$8\\times10^{-4}$ J"},{"key":"b","text":"$8\\times10^{-5}$ J"},{"key":"c","text":"$1.6\\times10^{-4}$ J"},{"key":"d","text":"160 J"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 4×10⁻⁶ C starts from rest and moves 0.2 m along a uniform field of 200 N/C (ignore gravity). How much kinetic energy does it gain?$j$ and x.options = $j$[{"key":"a","text":"$8\\times10^{-4}$ J"},{"key":"b","text":"$8\\times10^{-5}$ J"},{"key":"c","text":"$1.6\\times10^{-4}$ J"},{"key":"d","text":"160 J"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$W = qEd = 4×10⁻⁶ × 200 × 0.2.
+ΔE_k = W = $1.6\times10^{-4}$ J.
+
+Why not the others:
+- **A:** That is the force; multiply by the distance.
+- **B:** W = qEd, no ½.
+- **D:** q = 4×10⁻⁶ C.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 2×10⁻⁶ C starts from rest and moves 0.1 m along a uniform field of 100 N/C (ignore gravity). How much kinetic energy does it gain?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"$1\\times10^{-5}$ J"},{"key":"b","text":"$2\\times10^{-5}$ J"},{"key":"c","text":"$2\\times10^{-4}$ J"},{"key":"d","text":"20 J"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 2×10⁻⁶ C starts from rest and moves 0.1 m along a uniform field of 100 N/C (ignore gravity). How much kinetic energy does it gain?$j$ and x.options = $j$[{"key":"a","text":"$1\\times10^{-5}$ J"},{"key":"b","text":"$2\\times10^{-5}$ J"},{"key":"c","text":"$2\\times10^{-4}$ J"},{"key":"d","text":"20 J"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$W = qEd = 2×10⁻⁶ × 100 × 0.1.
+ΔE_k = W = $2\times10^{-5}$ J.
+
+Why not the others:
+- **A:** W = qEd, no ½.
+- **C:** That is the force; multiply by the distance.
+- **D:** q = 2×10⁻⁶ C.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 4×10⁻⁶ C starts from rest and moves 0.1 m along a uniform field of 200 N/C (ignore gravity). How much kinetic energy does it gain?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"$4\\times10^{-5}$ J"},{"key":"b","text":"$8\\times10^{-5}$ J"},{"key":"c","text":"$8\\times10^{-4}$ J"},{"key":"d","text":"80 J"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 4×10⁻⁶ C starts from rest and moves 0.1 m along a uniform field of 200 N/C (ignore gravity). How much kinetic energy does it gain?$j$ and x.options = $j$[{"key":"a","text":"$4\\times10^{-5}$ J"},{"key":"b","text":"$8\\times10^{-5}$ J"},{"key":"c","text":"$8\\times10^{-4}$ J"},{"key":"d","text":"80 J"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$W = qEd = 4×10⁻⁶ × 200 × 0.1.
+ΔE_k = W = $8\times10^{-5}$ J.
+
+Why not the others:
+- **A:** W = qEd, no ½.
+- **C:** That is the force; multiply by the distance.
+- **D:** q = 4×10⁻⁶ C.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 1×10⁻⁶ C starts from rest and moves 0.5 m along a uniform field of 1000 N/C (ignore gravity). How much kinetic energy does it gain?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"$5\\times10^{-4}$ J"},{"key":"b","text":"$1\\times10^{-3}$ J"},{"key":"c","text":"$2.5\\times10^{-4}$ J"},{"key":"d","text":"500 J"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 1×10⁻⁶ C starts from rest and moves 0.5 m along a uniform field of 1000 N/C (ignore gravity). How much kinetic energy does it gain?$j$ and x.options = $j$[{"key":"a","text":"$5\\times10^{-4}$ J"},{"key":"b","text":"$1\\times10^{-3}$ J"},{"key":"c","text":"$2.5\\times10^{-4}$ J"},{"key":"d","text":"500 J"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["a"]'::jsonb, $j$W = qEd = 1×10⁻⁶ × 1000 × 0.5.
+ΔE_k = W = $5\times10^{-4}$ J.
+
+Why not the others:
+- **B:** That is the force; multiply by the distance.
+- **C:** W = qEd, no ½.
+- **D:** q = 1×10⁻⁶ C.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 4×10⁻⁶ C and mass 1×10⁻³ kg starts from rest in a uniform electric field of 1000 N/C (ignore gravity). What is its acceleration?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"4000 m/s²"},{"key":"b","text":"$4\\times10^{-3}$ m/s²"},{"key":"c","text":"4 m/s²"},{"key":"d","text":"0.25 m/s²"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 4×10⁻⁶ C and mass 1×10⁻³ kg starts from rest in a uniform electric field of 1000 N/C (ignore gravity). What is its acceleration?$j$ and x.options = $j$[{"key":"a","text":"4000 m/s²"},{"key":"b","text":"$4\\times10^{-3}$ m/s²"},{"key":"c","text":"4 m/s²"},{"key":"d","text":"0.25 m/s²"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$F = qE = 4×10⁻⁶ × 1000 N.
+a = F/m = 4 m/s².
+
+Why not the others:
+- **A:** Watch the powers of ten: 10⁻⁶/10⁻³ = 10⁻³.
+- **B:** That is the force; divide by m.
+- **D:** a = qE/m.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 4×10⁻⁶ C starts from rest and moves 0.1 m along a uniform field of 500 N/C (ignore gravity). How much kinetic energy does it gain?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"$2\\times10^{-4}$ J"},{"key":"b","text":"$2\\times10^{-3}$ J"},{"key":"c","text":"200 J"},{"key":"d","text":"$1\\times10^{-4}$ J"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 4×10⁻⁶ C starts from rest and moves 0.1 m along a uniform field of 500 N/C (ignore gravity). How much kinetic energy does it gain?$j$ and x.options = $j$[{"key":"a","text":"$2\\times10^{-4}$ J"},{"key":"b","text":"$2\\times10^{-3}$ J"},{"key":"c","text":"200 J"},{"key":"d","text":"$1\\times10^{-4}$ J"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["a"]'::jsonb, $j$W = qEd = 4×10⁻⁶ × 500 × 0.1.
+ΔE_k = W = $2\times10^{-4}$ J.
+
+Why not the others:
+- **B:** That is the force; multiply by the distance.
+- **C:** q = 4×10⁻⁶ C.
+- **D:** W = qEd, no ½.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 4×10⁻⁶ C and mass 4×10⁻³ kg starts from rest in a uniform electric field of 500 N/C (ignore gravity). What is its acceleration?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"0.5 m/s²"},{"key":"b","text":"500 m/s²"},{"key":"c","text":"$2\\times10^{-3}$ m/s²"},{"key":"d","text":"1 m/s²"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 4×10⁻⁶ C and mass 4×10⁻³ kg starts from rest in a uniform electric field of 500 N/C (ignore gravity). What is its acceleration?$j$ and x.options = $j$[{"key":"a","text":"0.5 m/s²"},{"key":"b","text":"500 m/s²"},{"key":"c","text":"$2\\times10^{-3}$ m/s²"},{"key":"d","text":"1 m/s²"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["a"]'::jsonb, $j$F = qE = 4×10⁻⁶ × 500 N.
+a = F/m = 0.5 m/s².
+
+Why not the others:
+- **B:** Watch the powers of ten: 10⁻⁶/10⁻³ = 10⁻³.
+- **C:** That is the force; divide by m.
+- **D:** A common slip value — recheck each step.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 2×10⁻⁶ C starts from rest and moves 0.1 m along a uniform field of 200 N/C (ignore gravity). How much kinetic energy does it gain?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"$2\\times10^{-5}$ J"},{"key":"b","text":"$4\\times10^{-4}$ J"},{"key":"c","text":"40 J"},{"key":"d","text":"$4\\times10^{-5}$ J"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 2×10⁻⁶ C starts from rest and moves 0.1 m along a uniform field of 200 N/C (ignore gravity). How much kinetic energy does it gain?$j$ and x.options = $j$[{"key":"a","text":"$2\\times10^{-5}$ J"},{"key":"b","text":"$4\\times10^{-4}$ J"},{"key":"c","text":"40 J"},{"key":"d","text":"$4\\times10^{-5}$ J"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["d"]'::jsonb, $j$W = qEd = 2×10⁻⁶ × 200 × 0.1.
+ΔE_k = W = $4\times10^{-5}$ J.
+
+Why not the others:
+- **A:** W = qEd, no ½.
+- **B:** That is the force; multiply by the distance.
+- **C:** q = 2×10⁻⁶ C.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 1×10⁻⁶ C starts from rest and moves 0.5 m along a uniform field of 200 N/C (ignore gravity). How much kinetic energy does it gain?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"$5\\times10^{-5}$ J"},{"key":"b","text":"$1\\times10^{-4}$ J"},{"key":"c","text":"$2\\times10^{-4}$ J"},{"key":"d","text":"100 J"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 1×10⁻⁶ C starts from rest and moves 0.5 m along a uniform field of 200 N/C (ignore gravity). How much kinetic energy does it gain?$j$ and x.options = $j$[{"key":"a","text":"$5\\times10^{-5}$ J"},{"key":"b","text":"$1\\times10^{-4}$ J"},{"key":"c","text":"$2\\times10^{-4}$ J"},{"key":"d","text":"100 J"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$W = qEd = 1×10⁻⁶ × 200 × 0.5.
+ΔE_k = W = $1\times10^{-4}$ J.
+
+Why not the others:
+- **A:** W = qEd, no ½.
+- **C:** That is the force; multiply by the distance.
+- **D:** q = 1×10⁻⁶ C.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 1×10⁻⁶ C starts from rest and moves 0.1 m along a uniform field of 1000 N/C (ignore gravity). How much kinetic energy does it gain?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"100 J"},{"key":"b","text":"$1\\times10^{-3}$ J"},{"key":"c","text":"$1\\times10^{-4}$ J"},{"key":"d","text":"$5\\times10^{-5}$ J"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 1×10⁻⁶ C starts from rest and moves 0.1 m along a uniform field of 1000 N/C (ignore gravity). How much kinetic energy does it gain?$j$ and x.options = $j$[{"key":"a","text":"100 J"},{"key":"b","text":"$1\\times10^{-3}$ J"},{"key":"c","text":"$1\\times10^{-4}$ J"},{"key":"d","text":"$5\\times10^{-5}$ J"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$W = qEd = 1×10⁻⁶ × 1000 × 0.1.
+ΔE_k = W = $1\times10^{-4}$ J.
+
+Why not the others:
+- **A:** q = 1×10⁻⁶ C.
+- **B:** That is the force; multiply by the distance.
+- **D:** W = qEd, no ½.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 1×10⁻⁶ C starts from rest and moves 0.5 m along a uniform field of 500 N/C (ignore gravity). How much kinetic energy does it gain?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"$2.5\\times10^{-3}$ J"},{"key":"b","text":"$2.5\\times10^{-4}$ J"},{"key":"c","text":"250 J"},{"key":"d","text":"$5\\times10^{-4}$ J"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 1×10⁻⁶ C starts from rest and moves 0.5 m along a uniform field of 500 N/C (ignore gravity). How much kinetic energy does it gain?$j$ and x.options = $j$[{"key":"a","text":"$2.5\\times10^{-3}$ J"},{"key":"b","text":"$2.5\\times10^{-4}$ J"},{"key":"c","text":"250 J"},{"key":"d","text":"$5\\times10^{-4}$ J"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$W = qEd = 1×10⁻⁶ × 500 × 0.5.
+ΔE_k = W = $2.5\times10^{-4}$ J.
+
+Why not the others:
+- **A:** A common slip value — recheck each step.
+- **C:** q = 1×10⁻⁶ C.
+- **D:** That is the force; multiply by the distance.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 1×10⁻⁶ C and mass 2×10⁻³ kg starts from rest in a uniform electric field of 200 N/C (ignore gravity). What is its acceleration?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"0.4 m/s²"},{"key":"b","text":"100 m/s²"},{"key":"c","text":"$2\\times10^{-4}$ m/s²"},{"key":"d","text":"0.1 m/s²"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 1×10⁻⁶ C and mass 2×10⁻³ kg starts from rest in a uniform electric field of 200 N/C (ignore gravity). What is its acceleration?$j$ and x.options = $j$[{"key":"a","text":"0.4 m/s²"},{"key":"b","text":"100 m/s²"},{"key":"c","text":"$2\\times10^{-4}$ m/s²"},{"key":"d","text":"0.1 m/s²"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["d"]'::jsonb, $j$F = qE = 1×10⁻⁶ × 200 N.
+a = F/m = 0.1 m/s².
+
+Why not the others:
+- **A:** a = qE/m.
+- **B:** Watch the powers of ten: 10⁻⁶/10⁻³ = 10⁻³.
+- **C:** That is the force; divide by m.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 1×10⁻⁶ C and mass 4×10⁻³ kg starts from rest in a uniform electric field of 200 N/C (ignore gravity). What is its acceleration?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"50 m/s²"},{"key":"b","text":"0.05 m/s²"},{"key":"c","text":"0.8 m/s²"},{"key":"d","text":"$2\\times10^{-4}$ m/s²"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 1×10⁻⁶ C and mass 4×10⁻³ kg starts from rest in a uniform electric field of 200 N/C (ignore gravity). What is its acceleration?$j$ and x.options = $j$[{"key":"a","text":"50 m/s²"},{"key":"b","text":"0.05 m/s²"},{"key":"c","text":"0.8 m/s²"},{"key":"d","text":"$2\\times10^{-4}$ m/s²"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["b"]'::jsonb, $j$F = qE = 1×10⁻⁶ × 200 N.
+a = F/m = 0.05 m/s².
+
+Why not the others:
+- **A:** Watch the powers of ten: 10⁻⁶/10⁻³ = 10⁻³.
+- **C:** a = qE/m.
+- **D:** That is the force; divide by m.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 1×10⁻⁶ C and mass 2×10⁻³ kg starts from rest in a uniform electric field of 500 N/C (ignore gravity). What is its acceleration?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"250 m/s²"},{"key":"b","text":"$5\\times10^{-4}$ m/s²"},{"key":"c","text":"0.25 m/s²"},{"key":"d","text":"1 m/s²"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 1×10⁻⁶ C and mass 2×10⁻³ kg starts from rest in a uniform electric field of 500 N/C (ignore gravity). What is its acceleration?$j$ and x.options = $j$[{"key":"a","text":"250 m/s²"},{"key":"b","text":"$5\\times10^{-4}$ m/s²"},{"key":"c","text":"0.25 m/s²"},{"key":"d","text":"1 m/s²"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["c"]'::jsonb, $j$F = qE = 1×10⁻⁶ × 500 N.
+a = F/m = 0.25 m/s².
+
+Why not the others:
+- **A:** Watch the powers of ten: 10⁻⁶/10⁻³ = 10⁻³.
+- **B:** That is the force; divide by m.
+- **D:** a = qE/m.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 4×10⁻⁶ C starts from rest and moves 0.5 m along a uniform field of 100 N/C (ignore gravity). How much kinetic energy does it gain?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"$1\\times10^{-4}$ J"},{"key":"b","text":"$4\\times10^{-4}$ J"},{"key":"c","text":"200 J"},{"key":"d","text":"$2\\times10^{-4}$ J"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 4×10⁻⁶ C starts from rest and moves 0.5 m along a uniform field of 100 N/C (ignore gravity). How much kinetic energy does it gain?$j$ and x.options = $j$[{"key":"a","text":"$1\\times10^{-4}$ J"},{"key":"b","text":"$4\\times10^{-4}$ J"},{"key":"c","text":"200 J"},{"key":"d","text":"$2\\times10^{-4}$ J"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["d"]'::jsonb, $j$W = qEd = 4×10⁻⁶ × 100 × 0.5.
+ΔE_k = W = $2\times10^{-4}$ J.
+
+Why not the others:
+- **A:** W = qEd, no ½.
+- **B:** That is the force; multiply by the distance.
+- **C:** q = 4×10⁻⁶ C.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+with q as (insert into questions (body, format, lang, chapter_id, topic_id, standard, difficulty, options, source_note, review_status) select $j$A particle of charge 2×10⁻⁶ C and mass 1×10⁻³ kg starts from rest in a uniform electric field of 500 N/C (ignore gravity). What is its acceleration?$j$, 'mcq', 'en', t.chapter_id, t.id, 'csca', 3, $j$[{"key":"a","text":"1 m/s²"},{"key":"b","text":"0.25 m/s²"},{"key":"c","text":"1000 m/s²"},{"key":"d","text":"$1\\times10^{-3}$ m/s²"}]$j$::jsonb, 'engine:PD.P2.2.t020', 'approved' from topics t where t.id = pg_temp.tid('csca_phy', 2, 2) and not exists (select 1 from questions x where x.topic_id = t.id and x.body = $j$A particle of charge 2×10⁻⁶ C and mass 1×10⁻³ kg starts from rest in a uniform electric field of 500 N/C (ignore gravity). What is its acceleration?$j$ and x.options = $j$[{"key":"a","text":"1 m/s²"},{"key":"b","text":"0.25 m/s²"},{"key":"c","text":"1000 m/s²"},{"key":"d","text":"$1\\times10^{-3}$ m/s²"}]$j$::jsonb) returning id) insert into question_keys (question_id, correct, explanation) select id, '["a"]'::jsonb, $j$F = qE = 2×10⁻⁶ × 500 N.
+a = F/m = 1 m/s².
+
+Why not the others:
+- **B:** a = qE/m.
+- **C:** Watch the powers of ten: 10⁻⁶/10⁻³ = 10⁻³.
+- **D:** That is the force; divide by m.
+
+> In a uniform field: F = qE, a = qE/m, W = qEd = qU.$j$ from q;
+
