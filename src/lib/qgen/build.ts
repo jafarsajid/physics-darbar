@@ -145,18 +145,18 @@ type Opt = { display: string; why: string | null };
 function numericOptions(v: Variant, env: Env, words: Record<string, string>, formats: Record<string, string>, ans: number): { correct: Opt; wrong: Opt[] } | null {
   const fmt = v.format || "auto", unit = v.unit ? " " + v.unit : "";
   const af = formatNumber(ans, fmt);
-  if (!af.ok) return null;
+  if (!af.ok || (af.plain === "0" && ans !== 0)) return null;   // rounded away to nothing
   const seen = new Set([af.plain]);
   const wrong: Opt[] = [];
   const add = (x: number, why: string) => {
     if (wrong.length >= 3 || !Number.isFinite(x) || (v.positive && x < 0)) return;
     const f = formatNumber(x, fmt);
-    if (!f.ok || seen.has(f.plain)) return;
+    if (!f.ok || seen.has(f.plain) || (f.plain === "0" && x !== 0)) return;
     seen.add(f.plain);
     wrong.push({ display: displayOf(f, false) + unit, why });
   };
   for (const d of v.distractors ?? []) if (d.expr) add(evaluate(d.expr, env), d.why ? render(d.why, env, words, formats) : "");
-  const step = ({ dec1: 0.1, dec2: 0.01, pi: Math.PI, sci: ans * 9, deg: 10 } as Record<string, number>)[fmt] ?? 1;
+  const step = ({ dec1: 0.1, dec2: 0.01, r1: 0.1, r2: 0.01, pi: Math.PI, sci: ans * 9, sig3: ans * 0.1, deg: 10 } as Record<string, number>)[fmt] ?? 1;
   for (const x of [ans * 2, ans / 2, ans + step, ans - step, ans * 3, -ans]) add(x, GENERIC_WHY);
   if (wrong.length < 3) return null;
   return { correct: { display: displayOf(af, false) + unit, why: null }, wrong };

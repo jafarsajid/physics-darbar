@@ -14,6 +14,21 @@ function decimal(x: number, places: number): [string, string] | null {
   const s = js(clean(x * f) / f);
   return [s, s];
 }
+/** Rounded value for measured/real-world answers ("≈"): always succeeds for finite x. */
+function rounded(x: number, places: number): [string, string] | null {
+  if (Math.abs(x) > MAX_ABS * 1000) return null;
+  const s = js(Math.round(x * 10 ** places) / 10 ** places || 0);
+  return [s, s];
+}
+/** 3 significant figures; ×10ⁿ for very large/small values. */
+function sig3(x: number): [string, string] | null {
+  if (!Number.isFinite(x)) return null;
+  if (x === 0) return ["0", "0"];
+  const n = Math.floor(Math.log10(Math.abs(x)) + 1e-12);
+  if (n >= -2 && n <= 4) { const v = Number(x.toPrecision(3)); const t = js(v); return [t, t]; }
+  const m = Number((x / 10 ** n).toPrecision(3));
+  return [`${js(m)}e${n}`, `${js(m)}\\times10^{${n}}`];
+}
 function toFraction(x: number, maxq = 12): [number, number] | null {
   for (let q = 1; q <= maxq; q++) if (near(x * q)) { const p = clean(x * q); return Math.abs(p) > MAX_ABS ? null : [p, q]; }
   return null;
@@ -93,6 +108,10 @@ export function formatNumber(x: number, fmt = "auto"): Fmt {
     case "int": if (near(x) && Math.abs(x) <= MAX_ABS) { r = [String(clean(x)), String(clean(x))]; simple = true; } break;
     case "dec1": r = decimal(x, 1); simple = true; break;
     case "dec2": r = decimal(x, 2); simple = true; break;
+    case "r0": r = rounded(x, 0); simple = true; break;
+    case "r1": r = rounded(x, 1); simple = true; break;
+    case "r2": r = rounded(x, 2); simple = true; break;
+    case "sig3": r = sig3(x); simple = !!r && !r[1].includes("10^"); break;
     case "frac": r = frac(x); simple = !!r && !r[0].includes("/"); break;
     case "surd": r = surd(x); simple = !!r && /^-?\d+$/.test(r[0]); break;
     case "pi": r = piFmt(x); simple = !!r && r[0] === "0"; break;
