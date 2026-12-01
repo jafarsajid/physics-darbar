@@ -97,16 +97,16 @@ export default function CalendarView({ lang, today, todos, routines, days, stude
                   {n(Number(c.slice(8)), lang)}
                 </span>
                 <span className="flex flex-wrap justify-center gap-0.5">
-                  {rs.slice(0, 3).map((r) => <span key={r.id} className="h-1.5 w-1.5 rounded-full bg-accent" />)}
-                  {ts.slice(0, 3).map((t) => <span key={t.id} className={`h-1.5 w-1.5 rounded-full ${late ? "bg-danger" : "bg-warn"}`} />)}
+                  {rs.slice(0, 3).map((r) => <span key={r.id} className="h-1.5 w-3 rounded-full bg-accent" />)}
+                  {ts.slice(0, 3).map((t) => <span key={t.id} className={`h-1.5 w-1.5 rounded-full ring-1 ring-offset-0 ${late ? "bg-danger ring-danger" : "bg-transparent ring-warn"}`} />)}
                 </span>
               </button>
             );
           })}
         </div>
         <div className="mt-2 flex gap-4 text-xs text-muted">
-          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-accent" />{s.routines}</span>
-          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-warn" />{s.tasks}</span>
+          <span className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-full bg-accent" />{s.routines}</span>
+          <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full ring-1 ring-warn" />{s.tasks}</span>
         </div>
       </section>
 
