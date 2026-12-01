@@ -1,4 +1,4 @@
-import { CircleHelp, Send, Trophy, TriangleAlert, Zap, Brain, CalendarClock } from "lucide-react";
+import { CircleHelp, Send, Trophy, TriangleAlert, Zap, Brain, CalendarClock, Dumbbell, NotebookPen } from "lucide-react";
 import { fmtDate, num, translator, type Key, type Lang } from "@/lib/i18n/dict";
 import { MIN_N, type Report } from "@/lib/reports";
 import TrendLine from "./TrendLine";
@@ -27,12 +27,16 @@ export default function StudentReportView({ r, lang, studentId, mentor }: { r: R
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Tile icon={Trophy} label={t("rp.kAvg")} value={pct(s?.avgPct, lang)}
           tone={s?.avgPct == null ? "" : s.avgPct < 50 ? "text-danger" : s.avgPct < 70 ? "text-warn" : "text-ok"} />
         <Tile icon={Send} label={t("rp.kCompletion")} value={`${num(s?.submitted ?? 0, lang)}/${num(s?.assigned ?? 0, lang)}`} />
         <Tile icon={TriangleAlert} label={t("rp.missedN").trim()} value={num(s?.missed ?? 0, lang)} tone={s?.missed ? "text-danger" : ""} />
         <Tile icon={CircleHelp} label={t("rp.kAnswers")} value={num(s?.answered ?? 0, lang)} />
+        <Tile icon={Dumbbell} label={lang === "bn" ? "প্র্যাকটিস ও মক" : "Practice & mock"}
+          value={s?.practice ? <>{num(s.practice, lang)}<span className="t-small ml-1.5 font-normal text-muted">✓{pct((s.practiceAcc ?? 0) * 100, lang)}</span></> : "—"} />
+        <Tile icon={NotebookPen} label={lang === "bn" ? "ভুলের খাতায় খোলা" : "Open in mistake notebook"} value={num(s?.openMistakes ?? 0, lang)}
+          tone={(s?.openMistakes ?? 0) > 10 ? "text-warn" : ""} />
       </div>
 
       <section className="card p-4">
