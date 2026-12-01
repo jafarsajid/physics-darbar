@@ -79,9 +79,9 @@ export default async function StudentProfile({ params, searchParams }: {
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {s.enrollments.map((e) => (
-              <span key={e.program_id} className="chip !min-h-[30px] text-xs" title={e.subjects.join(", ")}><BookOpen size={13} />{e.label} · {e.subjects.join(", ")}</span>
+              <span key={e.program_id} className="chip chip-wrap !min-h-[30px] text-xs" title={e.subjects.join(", ")}><BookOpen size={13} />{e.label} · {e.subjects.join(", ")}</span>
             ))}
-            {batches.map((b) => <span key={b.id} className="chip !min-h-[30px] text-xs"><Layers size={13} />{b.name}</span>)}
+            {batches.map((b) => <span key={b.id} className="chip chip-wrap !min-h-[30px] text-xs"><Layers size={13} />{b.name}</span>)}
           </div>
         </div>
         <ManageStudent student={s} lang={lang} programs={programs} batches={allBatches} label={t("sp.manage")} />

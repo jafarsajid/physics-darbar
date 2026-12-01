@@ -67,6 +67,7 @@
 }
 
 html, body { background: var(--bg); color: var(--text); }
+body { overflow-x: clip; }
 
 body {
   font-family: var(--font-sans);
@@ -133,7 +134,12 @@ body {
   display: inline-flex; align-items: center; gap: .4rem; min-height: 36px;
   border: 1px solid var(--border); border-radius: 999px; padding: .25rem .85rem;
   font-size: .875rem; white-space: nowrap; transition: background .15s, border-color .15s;
+  max-width: 100%;
 }
+/* Long chips (e.g. program · subjects) wrap instead of pushing the page wider than the phone. */
+.chip-wrap { white-space: normal; overflow-wrap: anywhere; text-align: left; height: auto; border-radius: .75rem; }
+/* Grid cells may shrink below their content (tables/charts scroll inside instead of widening the page). */
+.grid > * { min-width: 0; }
 .chip:hover { background: var(--surface-2); }
 .chip[aria-pressed="true"], .chip[aria-selected="true"], .chip[data-active="true"] {
   border-color: var(--accent); background: var(--accent-soft); color: var(--text);
@@ -192,3 +198,8 @@ body {
   .pd-float { animation: none; opacity: .12; }
   .nav-progress::after { animation: none; width: 100%; opacity: .6; }
 }
+
+/* Long equations / code scroll sideways inside their own box on phones instead of widening the page. */
+.katex-display { overflow-x: auto; overflow-y: hidden; padding-block: .15rem; }
+pre { overflow-x: auto; max-width: 100%; }
+img, svg, video { max-width: 100%; }
