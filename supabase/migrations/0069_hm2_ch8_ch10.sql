@@ -1403,7 +1403,7 @@ do $do$ declare sid uuid; cid uuid; tid uuid; qid uuid; begin
   insert into question_keys (question_id, correct, explanation) values (qid, to_jsonb($s$T = 2u sinα/g = 30/9.8 ≈ 3.06 s।$s$::text), null);
   tid := pg_temp.tid('hmath2', 9, 3);
   insert into questions (stem_id, part, format, body, marks, chapter_id, topic_id, lang, standard, review_status, options, source_note) values (sid, 'ঘ', 'cq', $s$বলটি ছক্কা হবে কি না বিশ্লেষণ করো এবং ছক্কার জন্য একই বেগে ন্যূনতম কোণ কত হতে হবে।$s$, 4, cid, tid, 'bn', 'board', 'approved', null, 'pd:hm2-ch9') returning id into qid;
-  insert into question_keys (question_id, correct, explanation) values (qid, to_jsonb($s$R = u² sin60°/g = 900 × 0.866/9.8 ≈ 79.5 m < 70 m — ছক্কা নয় (মাটিতে পড়বে)। প্রয়োজন sin2α ≥ 70 × 9.8/900 ≈ 0.762 → 2α ≥ 49.7° → α ≥ 24.8°।$s$::text), null);
+  insert into question_keys (question_id, correct, explanation) values (qid, to_jsonb($s$R = u² sin60°/g = 900 × 0.866/9.8 ≈ 79.5 m > 70 m — বলটি সীমানার বাইরে মাটিতে পড়বে, ছক্কা (ফিল্ডার না ধরলে)। একই বেগে সীমানা পার করতে sin2α ≥ 70 × 9.8/900 ≈ 0.762 → α ≥ 24.8° (এবং ≤ 65.2°)।$s$::text), null);
 end $do$;
 do $do$ declare sid uuid; cid uuid; tid uuid; qid uuid; begin
   tid := pg_temp.tid('hmath2', 9, 2); select chapter_id into cid from topics where id = tid;
