@@ -42,7 +42,7 @@ export function Trend({ v, lang }: { v: number | null; lang: Lang }) {
     : <span className="inline-flex items-center gap-0.5 text-danger"><TrendingDown size={15} />{num(Math.round(-v), lang)}</span>;
 }
 
-type Key = "name" | "done" | "avg" | "trend" | "last";
+type Key = "name" | "done" | "avg" | "practice" | "trend" | "last";
 
 /** Students table, weakest first by default; click a header to sort. */
 export function StudentTable({ lang, rows }: { lang: Lang; rows: StudentRow[] }) {
@@ -51,7 +51,7 @@ export function StudentTable({ lang, rows }: { lang: Lang; rows: StudentRow[] })
   const [asc, setAsc] = useState(true);
   const sorted = useMemo(() => {
     const v = (r: StudentRow) => ({
-      name: r.name, done: r.assigned ? r.submitted / r.assigned : -1, avg: r.avgPct ?? -1, trend: r.trend ?? 0,
+      name: r.name, done: r.assigned ? r.submitted / r.assigned : -1, avg: r.avgPct ?? -1, practice: r.practice, trend: r.trend ?? 0,
       last: r.lastActive ? +new Date(r.lastActive) : 0,
     })[key];
     return [...rows].sort((a, b) => { const x = v(a), y = v(b); const c = typeof x === "string" ? x.localeCompare(String(y)) : Number(x) - Number(y); return asc ? c : -c; });
@@ -69,7 +69,7 @@ export function StudentTable({ lang, rows }: { lang: Lang; rows: StudentRow[] })
         <thead className="text-left text-xs text-muted">
           <tr className="border-b border-border">
             <H k="name">{t("rp.cName")}</H><H k="done">{t("rp.cDone")}</H><H k="avg">{t("rp.cAvg")}</H>
-            <H k="trend">{t("rp.cTrend")}</H><H k="last" className="hidden sm:table-cell">{t("rp.cLast")}</H>
+            <H k="practice">{lang === "bn" ? "প্র্যাকটিস" : "Practice"}</H><H k="trend">{t("rp.cTrend")}</H><H k="last" className="hidden sm:table-cell">{t("rp.cLast")}</H>
             <th className="hidden px-3 py-2 font-medium md:table-cell">{t("rp.cWeak")}</th>
           </tr>
         </thead>
@@ -82,6 +82,9 @@ export function StudentTable({ lang, rows }: { lang: Lang; rows: StudentRow[] })
                 {r.missed > 0 && <span className="ml-1.5 text-danger">−{num(r.missed, lang)}</span>}
               </td>
               <td className={`num px-3 py-2.5 font-semibold ${r.avgPct === null ? "" : r.avgPct < 50 ? "text-danger" : r.avgPct < 70 ? "text-warn" : "text-ok"}`}>{pct(r.avgPct, lang)}</td>
+              <td className="num px-3 py-2.5">
+                {r.practice ? <>{num(r.practice, lang)}<span className="t-small ml-1 text-muted">✓{pct((r.practiceAcc ?? 0) * 100, lang)}</span></> : <span className="text-muted">—</span>}
+              </td>
               <td className="px-3 py-2.5"><Trend v={r.trend} lang={lang} /></td>
               <td className="t-small hidden px-3 py-2.5 text-muted sm:table-cell">{r.lastActive ? fmtDate(r.lastActive, lang) : t("rp.never")}</td>
               <td className="t-small hidden px-3 py-2.5 text-muted md:table-cell">{r.weakest ? `${r.weakest.label} · ${pct(r.weakest.acc * 100, lang)}` : "—"}</td>

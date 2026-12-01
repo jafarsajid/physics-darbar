@@ -22,6 +22,7 @@ const add = (m: Map<string, Acc>, k: string, ok: boolean) => {
 
 export type ReportScope = {
   programId: string | null; batchId: string | null; studentId: string | null;
+  programIds?: string[] | null;            // a whole category (Academic / Admission / Scholarship) when no single program
   subjectId: string | null; days: number | null; lang: Lang;
 };
 
@@ -31,6 +32,8 @@ export type StudentRow = {
   lastActive: string | null; trend: number | null;          // last 3 attempts minus the 3 before, in % points
   assigned: number; submitted: number; pending: number; missed: number;
   weakest: { label: string; acc: number } | null;
+  practice: number; practiceAcc: number | null;          // self-practice + mock answers (engine questions)
+  openMistakes: number;                                  // cards still in the mistake notebook
 };
 export type TopicRow = { id: string; name: string; chapter: string; c: number; n: number; acc: number; weakStudents: number; few: boolean; kind: "topic" | "chapter" };
 export type QuestionStat = {
@@ -61,6 +64,7 @@ export async function buildReport(scope: ReportScope) {
   ]);
   let ids = (profiles ?? []).filter((p) => p.is_active).map((p) => p.id as string);
   if (scope.programId) { const s = new Set((enr ?? []).filter((e) => e.program_id === scope.programId).map((e) => e.student_id)); ids = ids.filter((i) => s.has(i)); }
+  else if (scope.programIds) { const ps = new Set(scope.programIds); const s = new Set((enr ?? []).filter((e) => ps.has(e.program_id)).map((e) => e.student_id)); ids = ids.filter((i) => s.has(i)); }
   if (scope.batchId) { const s = new Set((members ?? []).filter((m) => m.batch_id === scope.batchId).map((m) => m.student_id)); ids = ids.filter((i) => s.has(i)); }
   if (scope.studentId) ids = ids.filter((i) => i === scope.studentId).length ? [scope.studentId] : (profiles ?? []).some((p) => p.id === scope.studentId) ? [scope.studentId] : [];
   const nameOf = new Map((profiles ?? []).map((p) => [p.id as string, { name: p.full_name as string, username: p.username as string }]));
@@ -79,9 +83,13 @@ export async function buildReport(scope: ReportScope) {
   let aq = supabase.from("attempts").select("id, student_id, assignment_id, quiz_id, score, max_score, started_at, submitted_at, quizzes(title)")
     .in("student_id", ids).not("submitted_at", "is", null).or("needs_grading.eq.false,graded_at.not.is.null").order("submitted_at");
   if (since) aq = aq.gte("submitted_at", since);
-  const [{ data: attempts }, { data: assignments }] = await Promise.all([
+  let pq = supabase.from("practice_attempts").select("student_id, topic_id, is_correct, created_at").in("student_id", ids).order("created_at").limit(20000);
+  if (since) pq = pq.gte("created_at", since);
+  const [{ data: attempts }, { data: assignments }, { data: practiceRows }, { data: cards }] = await Promise.all([
     aq,
     supabase.from("assignments").select("id, opens_at, due_at, target_batch_id, target_student_id").eq("kind", "quiz"),
+    pq,
+    supabase.from("mistake_cards").select("student_id").in("student_id", ids).eq("retired", false),
   ]);
   const attemptIds = (attempts ?? []).map((a) => a.id as string);
   type Ans = { attempt_id: string; question_id: string; chosen: string[] | null; is_correct: boolean | null; time_ms: number | null; answered_at: string; questions: { chapter_id: string | null; topic_id: string | null; standard: string } | null };
@@ -96,6 +104,7 @@ export async function buildReport(scope: ReportScope) {
   // ── subjects that actually have answers; pick the requested or the busiest
   const subjCount = new Map<string, number>();
   for (const a of answers) { const ch = a.questions?.chapter_id && chapterInfo.get(a.questions.chapter_id); if (ch) subjCount.set(ch.subjectId, (subjCount.get(ch.subjectId) ?? 0) + 1); }
+  for (const p of practiceRows ?? []) { const ch = p.topic_id && chapterInfo.get(topicInfo.get(p.topic_id)?.chapterId ?? ""); if (ch) subjCount.set(ch.subjectId, (subjCount.get(ch.subjectId) ?? 0) + 1); }
   const subjects = [...subjCount.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => ({ id, name: syllabus.find((s) => s.id === id) ? pick(syllabus.find((s) => s.id === id)!, "name", scope.lang) : "" }));
   const subjectId = scope.subjectId && subjCount.has(scope.subjectId) ? scope.subjectId : subjects[0]?.id ?? null;
 
@@ -110,12 +119,15 @@ export async function buildReport(scope: ReportScope) {
   const byQuestion = new Map<string, Acc & { wrong: Map<string, number> }>();
   const wrongList: Ans[] = [];
   let total: Acc = { c: 0, n: 0 }, rushed = 0, concept = 0;
+  const src = { quiz: { c: 0, n: 0 } as Acc, practice: { c: 0, n: 0 } as Acc };
+  const practiceOf = new Map<string, Acc>();
 
   for (const a of answers) {
     const sid = studentOfAttempt.get(a.attempt_id); if (!sid) continue;
     const ok = !!a.is_correct;
     const ch = a.questions?.chapter_id ?? null, tp = a.questions?.topic_id ?? null;
     total = { c: total.c + (ok ? 1 : 0), n: total.n + 1 };
+    src.quiz.n++; if (ok) src.quiz.c++;
     if (!ok) { if ((a.time_ms ?? 0) > 0 && (a.time_ms ?? 0) < RUSH_MS) rushed++; else concept++; }
     if (a.questions?.standard) add(byStandard, a.questions.standard, ok);
     const qs = byQuestion.get(a.question_id) ?? { c: 0, n: 0, wrong: new Map<string, number>() };
@@ -139,6 +151,28 @@ export async function buildReport(scope: ReportScope) {
   for (const at of attempts ?? []) {
     const prev = lastActive.get(at.student_id); if (!prev || at.submitted_at > prev) lastActive.set(at.student_id, at.submitted_at);
   }
+  // self-practice and mock answers count toward weak areas, the heatmap and the trend too
+  for (const p of practiceRows ?? []) {
+    const sid = p.student_id as string, ok = !!p.is_correct, tp = p.topic_id as string | null;
+    total = { c: total.c + (ok ? 1 : 0), n: total.n + 1 };
+    src.practice.n++; if (ok) src.practice.c++;
+    add(practiceOf, sid, ok);
+    add(byWeek, weekStart(new Date(p.created_at)), ok);
+    const prev = lastActive.get(sid); if (!prev || p.created_at > prev) lastActive.set(sid, p.created_at);
+    const ch = tp ? topicInfo.get(tp)?.chapterId ?? null : null;
+    if (ch) {
+      if (!byStudentChapter.has(sid)) byStudentChapter.set(sid, new Map());
+      add(byStudentChapter.get(sid)!, ch, ok);
+      if (!subjectId || chapterInfo.get(ch)?.subjectId === subjectId) {
+        add(byChapter, ch, ok);
+        add(byTopic, tp!, ok);
+        if (!byStudentTopic.has(sid)) byStudentTopic.set(sid, new Map());
+        add(byStudentTopic.get(sid)!, tp!, ok);
+      }
+    }
+  }
+  const openOf = new Map<string, number>();
+  (cards ?? []).forEach((c) => openOf.set(c.student_id, (openOf.get(c.student_id) ?? 0) + 1));
 
   // ── assignments: assigned / submitted / pending / missed per student
   const batchesOf = new Map<string, Set<string>>();
@@ -174,6 +208,8 @@ export async function buildReport(scope: ReportScope) {
       attempts: mine.length, avgPct: avg, answered, accuracy: answered ? correct / answered : null,
       lastActive: lastActive.get(sid) ?? null, trend, ...work(sid),
       weakest: info && weakestCh.a < 0.7 ? { label: `${info.number}. ${info.name}`, acc: weakestCh.a } : null,
+      practice: practiceOf.get(sid)?.n ?? 0, practiceAcc: practiceOf.get(sid) ? acc(practiceOf.get(sid)!) : null,
+      openMistakes: openOf.get(sid) ?? 0,
     };
   });
 
@@ -252,12 +288,12 @@ export async function buildReport(scope: ReportScope) {
   }
   const exams = [...examMap.values()].sort((a, b) => b.last.localeCompare(a.last)).slice(0, 10).map((e) => ({ id: e.id, title: e.title, n: e.n, avg: e.sum / e.n, last: e.last }));
 
-  const active = students.filter((s) => s.attempts > 0).length;
+  const active = students.filter((s) => s.attempts > 0 || s.practice > 0).length;
   const assigned = students.reduce((x, s) => x + s.assigned, 0), submitted = students.reduce((x, s) => x + s.submitted, 0);
   return {
     students, chapters, heat, topics, weeks, chapterBars, attemptsSeries, subjects, subjectId, questions, mistakesList, exams,
     standards: Object.fromEntries([...byStandard.entries()]) as Record<string, Acc>,
-    mistakes: { rushed, concept },
+    mistakes: { rushed, concept }, sources: src,
     kpi: {
       students: ids.length, active,
       avgPct: students.filter((s) => s.avgPct !== null).length ? students.filter((s) => s.avgPct !== null).reduce((x, s) => x + (s.avgPct ?? 0), 0) / students.filter((s) => s.avgPct !== null).length : null,
@@ -275,7 +311,7 @@ function empty(syllabus: Awaited<ReturnType<typeof getSyllabus>>, scope: ReportS
     attemptsSeries: [] as { at: string; pct: number; student: string }[], subjects: [] as { id: string; name: string }[], subjectId: null as string | null,
     questions: [] as QuestionStat[], mistakesList: [] as Mistake[],
     exams: [] as { id: string; title: string; n: number; avg: number; last: string }[],
-    standards: {} as Record<string, Acc>, mistakes: { rushed: 0, concept: 0 },
+    standards: {} as Record<string, Acc>, mistakes: { rushed: 0, concept: 0 }, sources: { quiz: { c: 0, n: 0 }, practice: { c: 0, n: 0 } },
     kpi: { students: 0, active: 0, avgPct: null as number | null, completion: null as number | null, answered: 0, accuracy: null as number | null, pending: 0, missed: 0 },
   };
 }
