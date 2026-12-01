@@ -61,7 +61,7 @@ export default async function QuizPage({ params, searchParams }: {
       getSyllabus(),
       supabase.from("quiz_questions").select(`position, questions(${QSEL})`).eq("quiz_id", id).order("position"),
       chapterIds.length
-        ? supabase.from("questions").select(QSEL).in("chapter_id", chapterIds).eq("lang", qLang).eq("format", "mcq")
+        ? supabase.from("questions").select(QSEL).in("chapter_id", chapterIds).eq("lang", qLang).eq("format", "mcq").neq("review_status", "rejected")
             .order("created_at", { ascending: false }).limit(1500)
         : Promise.resolve({ data: [] as Row[] }),
       supabase.from("assignments").select("id, opens_at, due_at, max_attempts, batches(name), profiles(full_name)")
