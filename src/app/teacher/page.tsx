@@ -5,6 +5,8 @@ import { getT } from "@/lib/i18n/server";
 import { getProfile } from "@/lib/auth";
 import { locale, num, type Key } from "@/lib/i18n/dict";
 import { PageHeader } from "@/components/ui/basics";
+import TodoList from "@/components/todo/TodoList";
+import type { Todo } from "@/lib/todos";
 
 function greetingKey(): Key {
   const h = Number(new Date().toLocaleString("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", hour12: false }));
@@ -16,7 +18,7 @@ function greetingKey(): Key {
 
 export default async function TeacherToday() {
   const supabase = await createClient();
-  const [{ lang, t }, me, students, batches, questions, toGrade] = await Promise.all([
+  const [{ lang, t }, me, students, batches, questions, toGrade, todos] = await Promise.all([
     getT(),
     getProfile(),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student").eq("is_active", true),
@@ -24,6 +26,8 @@ export default async function TeacherToday() {
     supabase.from("questions").select("id", { count: "exact", head: true }),
     supabase.from("attempts").select("id", { count: "exact", head: true })
       .eq("needs_grading", true).is("graded_at", null).not("submitted_at", "is", null),
+    supabase.from("mentor_todos").select("id, text, due_date, due_time, done_at, created_at")
+      .is("done_at", null).order("created_at", { ascending: false }).limit(200),
   ]);
 
   const firstName = me?.full_name.trim().split(/\s+/)[0] ?? "";
@@ -54,6 +58,8 @@ export default async function TeacherToday() {
           </Link>
         ))}
       </div>
+
+      <TodoList lang={lang} initial={(todos.data ?? []) as Todo[]} compact />
 
       <section>
         <div className="flex flex-wrap gap-2">
