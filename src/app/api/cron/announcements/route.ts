@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { nextWeekly, publishAnnouncement } from "@/lib/announce";
+import { sendMentorReminders } from "@/lib/reminders";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -34,5 +35,6 @@ export async function POST(req: NextRequest) {
     });
     if (r.ok) sent++;
   }
-  return NextResponse.json({ ok: true, due: due?.length ?? 0, sent });
+  const reminders = await sendMentorReminders(now);
+  return NextResponse.json({ ok: true, due: due?.length ?? 0, sent, reminders });
 }

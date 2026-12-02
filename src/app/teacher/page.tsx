@@ -6,6 +6,8 @@ import { getProfile } from "@/lib/auth";
 import { locale, num, type Key } from "@/lib/i18n/dict";
 import { PageHeader } from "@/components/ui/basics";
 import TodoList from "@/components/todo/TodoList";
+import PushPrompt from "@/components/push/PushPrompt";
+import { getVapid } from "@/lib/push";
 import type { Todo } from "@/lib/todos";
 
 function greetingKey(): Key {
@@ -18,7 +20,7 @@ function greetingKey(): Key {
 
 export default async function TeacherToday() {
   const supabase = await createClient();
-  const [{ lang, t }, me, students, batches, questions, toGrade, todos] = await Promise.all([
+  const [{ lang, t }, me, students, batches, questions, toGrade, todos, vapid] = await Promise.all([
     getT(),
     getProfile(),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student").eq("is_active", true),
@@ -28,6 +30,7 @@ export default async function TeacherToday() {
       .eq("needs_grading", true).is("graded_at", null).not("submitted_at", "is", null),
     supabase.from("mentor_todos").select("id, text, due_date, due_time, done_at, created_at")
       .is("done_at", null).order("created_at", { ascending: false }).limit(200),
+    getVapid(),
   ]);
 
   const firstName = me?.full_name.trim().split(/\s+/)[0] ?? "";
@@ -59,6 +62,8 @@ export default async function TeacherToday() {
         ))}
       </div>
 
+      <PushPrompt lang={lang} vapidKey={vapid.publicKey} compact
+        title={lang === "bn" ? "ক্লাস আর করণীয়ের রিমাইন্ডার ফোনে পাও" : "Get class & to-do reminders on this phone"} />
       <TodoList lang={lang} initial={(todos.data ?? []) as Todo[]} compact />
 
       <section>

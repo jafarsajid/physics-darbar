@@ -26,7 +26,7 @@ export const getVapid = cache(async () => {
 });
 
 export type PushText = { title: string; body: string };
-export type PushMessage = { bn: PushText; en: PushText; url: string; tag?: string };
+export type PushMessage = { bn: PushText; en: PushText; url: string; tag?: string; snooze?: string };
 
 /** Send to these students' phones, in each student's own language. Returns how many phones accepted it. */
 export async function sendPush(studentIds: string[], msg: PushMessage) {
@@ -48,7 +48,7 @@ export async function sendPush(studentIds: string[], msg: PushMessage) {
     try {
       await webpush.sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        JSON.stringify({ title: text.title, body: text.body, url: msg.url, tag: msg.tag }),
+        JSON.stringify({ title: text.title, body: text.body, url: msg.url, tag: msg.tag, snooze: msg.snooze, lang: medium.get(s.user_id) ?? "bn" }),
         { TTL: 60 * 60 * 24 * 3, urgency: "high" },
       );
       return true;

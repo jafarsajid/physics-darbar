@@ -10,12 +10,18 @@ self.addEventListener("push", (event) => {
     icon: "/icons/icon-192.png",
     badge: "/icons/badge-96.png",
     tag: d.tag || undefined,
-    data: { url: d.url || "/student" },
+    data: { url: d.url || "/student", snooze: d.snooze || null },
+    actions: d.snooze ? [{ action: "snooze", title: d.lang === "en" ? "Remind in 1 h" : "১ ঘণ্টা পরে মনে করাও" }] : [],
   }));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const data = event.notification.data || {};
+  if (event.action === "snooze" && data.snooze) {
+    event.waitUntil(fetch(data.snooze, { method: "POST", credentials: "include" }).catch(() => {}));
+    return;
+  }
   const url = new URL((event.notification.data && event.notification.data.url) || "/student", self.location.origin).href;
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

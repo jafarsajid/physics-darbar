@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireTeacher } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dhakaLocalToUtc } from "@/lib/announce";
+import { nextRoutineRemind, TODO_LEAD_MIN } from "@/lib/reminders";
 
 const Ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const Hm = z.string().regex(/^\d{2}:\d{2}$/);
@@ -14,9 +15,13 @@ function refresh() {
   revalidatePath("/teacher");
   revalidatePath("/teacher/calendar");
 }
-const remindAt = (date: string | null, time: string | null) =>
-  date && time ? dhakaLocalToUtc(`${date}T${time}`)?.toISOString() ?? null
-  : date ? dhakaLocalToUtc(`${date}T08:00`)?.toISOString() ?? null : null;
+/** Timed to-dos buzz 30 min before; date-only ones are in the 8 am summary. Past moments never buzz. */
+const remindAt = (date: string | null, time: string | null) => {
+  const at = date && time ? dhakaLocalToUtc(`${date}T${time.slice(0, 5)}`) : null;
+  if (!at) return null;
+  const r = new Date(Math.max(at.getTime() - TODO_LEAD_MIN * 60_000, Date.now()));
+  return at.getTime() > Date.now() ? r.toISOString() : null;
+};
 
 const Add = z.object({ text: z.string().trim().min(1).max(500), date: Ymd.nullable(), time: Hm.nullable() });
 export async function addTodo(raw: z.input<typeof Add>) {
@@ -80,6 +85,7 @@ export async function saveRoutine(id: string | null, raw: z.input<typeof Rt>) {
   const row = {
     title: r.title, days: [...new Set(r.days)].sort(), at_time: r.time, remind_min: r.time ? r.remind : 0,
     student_id: r.studentId, batch_id: r.batchId,
+    next_remind_at: nextRoutineRemind(r.days, r.time, r.time ? r.remind : 0)?.toISOString() ?? null,
   };
   const supabase = await createClient();
   const { error } = id && Id.safeParse(id).success
@@ -94,7 +100,9 @@ export async function setRoutineActive(id: string, active: boolean) {
   await requireTeacher();
   if (!Id.safeParse(id).success) return;
   const supabase = await createClient();
-  await supabase.from("mentor_routines").update({ active }).eq("id", id);
+  const { data: r } = await supabase.from("mentor_routines").select("days, at_time, remind_min").eq("id", id).single();
+  const next = active && r ? nextRoutineRemind(r.days, r.at_time, r.remind_min) : null;
+  await supabase.from("mentor_routines").update({ active, next_remind_at: next?.toISOString() ?? null }).eq("id", id);
   refresh();
 }
 

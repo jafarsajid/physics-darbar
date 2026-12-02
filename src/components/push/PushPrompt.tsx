@@ -22,7 +22,7 @@ const isStandalone = () => window.matchMedia("(display-mode: standalone)").match
  * iPhone: only works from the Home Screen app (iOS 16.4+), so we show the 3 steps first.
  * Permission is asked only after the student taps (iOS never asks twice).
  */
-export default function PushPrompt({ lang, vapidKey, compact = false }: { lang: Lang; vapidKey: string; compact?: boolean }) {
+export default function PushPrompt({ lang, vapidKey, compact = false, title }: { lang: Lang; vapidKey: string; compact?: boolean; title?: string }) {
   const t = translator(lang);
   const toast = useToast();
   const [state, setState] = useState<State>("loading");
@@ -95,7 +95,7 @@ export default function PushPrompt({ lang, vapidKey, compact = false }: { lang: 
       <div className="flex gap-3">
         <BellRing size={22} className="mt-0.5 flex-none text-accent" />
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">{t("push.title")}</p>
+          <p className="font-semibold">{title ?? t("push.title")}</p>
           {(state === "denied" || state === "unsupported") && <p className="t-small mt-0.5 text-muted">{t(state === "denied" ? "push.denied" : "push.unsupported")}</p>}
           {state === "ask" && (
             <button type="button" className="btn mt-3" disabled={pending} onClick={enable}>
