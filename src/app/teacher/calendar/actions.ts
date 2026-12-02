@@ -129,3 +129,16 @@ export async function setRoutineDay(routineId: string, date: string, raw: z.inpu
   refresh();
   return { ok: true as const };
 }
+
+/** Make (or, with `reset`, replace) the secret phone-calendar link. Replacing kills the old link. */
+export async function makeFeed(reset = false) {
+  const me = await requireTeacher();
+  const supabase = await createClient();
+  if (reset) await supabase.from("mentor_feeds").delete().eq("owner_id", me.id);
+  const { data: have } = await supabase.from("mentor_feeds").select("token").maybeSingle();
+  if (have) return { ok: true as const, token: have.token as string };
+  const { data, error } = await supabase.from("mentor_feeds").insert({}).select("token").single();
+  if (error || !data) return { ok: false as const };
+  revalidatePath("/teacher/calendar");
+  return { ok: true as const, token: data.token as string };
+}

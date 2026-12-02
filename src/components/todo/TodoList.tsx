@@ -2,10 +2,11 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { CalendarDays, Check, ChevronDown, ChevronUp, ListTodo, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronUp, ListTodo, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
 import Menu, { MenuItem } from "@/components/ui/Menu";
 import { useToast } from "@/components/ui/Toast";
 import { addTodo, deleteTodo, setTodoDone, updateTodo } from "@/app/teacher/calendar/actions";
+import type { AutoTask } from "@/lib/auto-tasks";
 import { bucketOf, dhakaToday, hm12, parseQuick, sortTodos, type Bucket, type Todo } from "@/lib/todos";
 
 type Lang = "bn" | "en";
@@ -44,8 +45,8 @@ function whenLabel(t: Todo, today: string, lang: Lang) {
  * The mentor's to-do, like a phone home-screen widget. `compact` (dashboard) shows the
  * `limit` most urgent and expands in place; full mode (calendar page) shows everything.
  */
-export default function TodoList({ lang, initial, compact = false, limit = 5, defaultDate = null }: {
-  lang: Lang; initial: Todo[]; compact?: boolean; limit?: number; defaultDate?: string | null;
+export default function TodoList({ lang, initial, compact = false, limit = 5, defaultDate = null, auto = [] }: {
+  lang: Lang; initial: Todo[]; compact?: boolean; limit?: number; defaultDate?: string | null; auto?: AutoTask[];
 }) {
   const s = L[lang];
   const toast = useToast();
@@ -128,7 +129,21 @@ export default function TodoList({ lang, initial, compact = false, limit = 5, de
         {!compact && <p className="text-xs text-muted">{s.hint}</p>}
       </form>
 
-      {sorted.length === 0 ? (
+      {auto.length > 0 && (
+        <ul className="mt-3 space-y-1">
+          {auto.map((a) => (
+            <li key={a.key}>
+              <Link href={a.href} className="flex items-center gap-3 rounded-lg bg-surface-2 px-3 py-2 text-sm hover:text-accent">
+                <span className={`h-2 w-2 flex-none rounded-full ${a.tone === "danger" ? "bg-danger" : a.tone === "warn" ? "bg-warn" : "bg-muted"}`} />
+                <span className="min-w-0 flex-1 break-words">{a.text}</span>
+                <ArrowRight size={14} className="flex-none text-muted" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {sorted.length === 0 ? (auto.length > 0 ? null :
         <p className="py-4 text-center text-sm text-muted">{s.empty}</p>
       ) : (
         <ul className="mt-3 divide-y divide-border">

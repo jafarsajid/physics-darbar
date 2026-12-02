@@ -5,13 +5,15 @@ import { PageHeader } from "@/components/ui/basics";
 import TodoList from "@/components/todo/TodoList";
 import { addDays, dhakaToday, type Routine, type RoutineDay, type Todo } from "@/lib/todos";
 import CalendarView from "./CalendarView";
+import { autoTasks } from "@/lib/auto-tasks";
+import FeedLink from "./FeedLink";
 
 export default async function CalendarPage() {
   await requireTeacher();
   const supabase = await createClient();
   const { lang, t } = await getT();
   const today = dhakaToday();
-  const [todos, routines, days, students, batches] = await Promise.all([
+  const [todos, routines, days, students, batches, auto, feed] = await Promise.all([
     supabase.from("mentor_todos").select("id, text, due_date, due_time, done_at, created_at")
       .is("done_at", null).order("created_at", { ascending: false }).limit(500),
     supabase.from("mentor_routines")
@@ -21,6 +23,8 @@ export default async function CalendarPage() {
       .gte("on_date", addDays(today, -120)).lte("on_date", addDays(today, 120)),
     supabase.from("profiles").select("id, full_name").eq("role", "student").eq("is_active", true).order("full_name"),
     supabase.from("batches").select("id, name").eq("is_active", true).order("name"),
+    autoTasks(lang),
+    supabase.from("mentor_feeds").select("token").maybeSingle(),
   ]);
 
   const one = <T,>(x: T | T[] | null): T | null => (Array.isArray(x) ? x[0] ?? null : x);
@@ -40,8 +44,9 @@ export default async function CalendarPage() {
         <CalendarView lang={lang} today={today} todos={open} routines={rs} days={(days.data ?? []) as RoutineDay[]}
           students={(students.data ?? []).map((s) => ({ id: s.id, name: s.full_name }))}
           batches={batches.data ?? []} />
-        <div className="lg:sticky lg:top-4 lg:self-start">
-          <TodoList lang={lang} initial={open} />
+        <div className="space-y-5 lg:sticky lg:top-4 lg:self-start">
+          <TodoList lang={lang} initial={open} auto={auto} />
+          <FeedLink lang={lang} token={feed.data?.token ?? null} />
         </div>
       </div>
     </div>
