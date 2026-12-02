@@ -83,7 +83,7 @@ export async function buildReport(scope: ReportScope) {
   let aq = supabase.from("attempts").select("id, student_id, assignment_id, quiz_id, score, max_score, started_at, submitted_at, quizzes(title)")
     .in("student_id", ids).not("submitted_at", "is", null).or("needs_grading.eq.false,graded_at.not.is.null").order("submitted_at");
   if (since) aq = aq.gte("submitted_at", since);
-  let pq = supabase.from("practice_attempts").select("student_id, topic_id, is_correct, created_at").in("student_id", ids).order("created_at").limit(20000);
+  let pq = supabase.from("practice_attempts").select("student_id, topic_id, is_correct, created_at, is_mock").in("student_id", ids).order("created_at").limit(20000);
   if (since) pq = pq.gte("created_at", since);
   const [{ data: attempts }, { data: assignments }, { data: practiceRows }, { data: cards }] = await Promise.all([
     aq,
@@ -119,7 +119,7 @@ export async function buildReport(scope: ReportScope) {
   const byQuestion = new Map<string, Acc & { wrong: Map<string, number> }>();
   const wrongList: Ans[] = [];
   let total: Acc = { c: 0, n: 0 }, rushed = 0, concept = 0;
-  const src = { quiz: { c: 0, n: 0 } as Acc, practice: { c: 0, n: 0 } as Acc };
+  const src = { quiz: { c: 0, n: 0 } as Acc, practice: { c: 0, n: 0 } as Acc, mock: { c: 0, n: 0 } as Acc };
   const practiceOf = new Map<string, Acc>();
 
   for (const a of answers) {
@@ -155,7 +155,8 @@ export async function buildReport(scope: ReportScope) {
   for (const p of practiceRows ?? []) {
     const sid = p.student_id as string, ok = !!p.is_correct, tp = p.topic_id as string | null;
     total = { c: total.c + (ok ? 1 : 0), n: total.n + 1 };
-    src.practice.n++; if (ok) src.practice.c++;
+    const bucket = p.is_mock ? src.mock : src.practice;
+    bucket.n++; if (ok) bucket.c++;
     add(practiceOf, sid, ok);
     add(byWeek, weekStart(new Date(p.created_at)), ok);
     const prev = lastActive.get(sid); if (!prev || p.created_at > prev) lastActive.set(sid, p.created_at);
@@ -311,7 +312,7 @@ function empty(syllabus: Awaited<ReturnType<typeof getSyllabus>>, scope: ReportS
     attemptsSeries: [] as { at: string; pct: number; student: string }[], subjects: [] as { id: string; name: string }[], subjectId: null as string | null,
     questions: [] as QuestionStat[], mistakesList: [] as Mistake[],
     exams: [] as { id: string; title: string; n: number; avg: number; last: string }[],
-    standards: {} as Record<string, Acc>, mistakes: { rushed: 0, concept: 0 }, sources: { quiz: { c: 0, n: 0 }, practice: { c: 0, n: 0 } },
+    standards: {} as Record<string, Acc>, mistakes: { rushed: 0, concept: 0 }, sources: { quiz: { c: 0, n: 0 }, practice: { c: 0, n: 0 }, mock: { c: 0, n: 0 } },
     kpi: { students: 0, active: 0, avgPct: null as number | null, completion: null as number | null, answered: 0, accuracy: null as number | null, pending: 0, missed: 0 },
   };
 }

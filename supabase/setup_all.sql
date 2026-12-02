@@ -131732,3 +131732,6 @@ create policy own_rows on mentor_feeds for all
   using (owner_id = auth.uid() and private.is_teacher())
   with check (owner_id = auth.uid() and private.is_teacher());
 
+-- Mark answers given inside a timed mock test so reports can show practice and mock separately.
+alter table practice_attempts add column if not exists is_mock boolean not null default false;
+

@@ -41,7 +41,7 @@ export async function nextQuestion(mode: { topicId: string } | { review: true })
 
 export async function answerQuestion(a: {
   itemId: string; seed: number; chosen: number | null; timeMs: number;
-  confidence: "sure" | "unsure" | "guess" | null; review: boolean;
+  confidence: "sure" | "unsure" | "guess" | null; review: boolean; mock?: boolean;
 }): Promise<Reveal> {
   const me = await requireStudent();
   const q = await buildFor(a.itemId, a.seed);
@@ -51,7 +51,7 @@ export async function answerQuestion(a: {
   const admin = createAdminClient();
   await admin.from("practice_attempts").insert({
     student_id: me.id, topic_id: q.topicId, item_id: a.itemId, seed: a.seed, level: q.level,
-    chosen: a.chosen, is_correct: isCorrect, time_ms: timeMs, confidence: a.confidence, from_review: a.review,
+    chosen: a.chosen, is_correct: isCorrect, time_ms: timeMs, confidence: a.confidence, from_review: a.review, ...(a.mock ? { is_mock: true } : {}),
   });
 
   // mistake notebook: wrong, a lucky guess, or very slow → into box 1; correct review → next box
@@ -93,6 +93,6 @@ export type MockAnswer = { itemId: string; seed: number; chosen: number | null; 
 /** Marks a finished mock: every answer is recorded like practice (mistakes go to the notebook). */
 export async function finishMock(answers: MockAnswer[]) {
   const out: Reveal[] = [];
-  for (const a of answers.slice(0, 100)) out.push(await answerQuestion({ ...a, review: false }));
+  for (const a of answers.slice(0, 100)) out.push(await answerQuestion({ ...a, review: false, mock: true }));
   return out;
 }

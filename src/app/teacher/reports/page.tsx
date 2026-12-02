@@ -121,7 +121,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               <h2 className="t-section mb-3">{bn ? "কোথায় কাজ করছে" : "Where the work happens"}</h2>
               <Donut lang={lang} empty={t("rp.noData")} centerSub={t("rp.answers")} slices={[
                 { id: "q", label: bn ? "কুইজ ও এক্সাম" : "Quizzes & exams", sub: r.sources.quiz.n ? `✓ ${fp((r.sources.quiz.c / r.sources.quiz.n) * 100)}` : undefined, value: r.sources.quiz.n, color: "var(--accent)" },
-                { id: "p", label: bn ? "প্র্যাকটিস ও মক" : "Practice & mock", sub: r.sources.practice.n ? `✓ ${fp((r.sources.practice.c / r.sources.practice.n) * 100)}` : undefined, value: r.sources.practice.n, color: "var(--muted)" },
+                { id: "p", label: bn ? "প্র্যাকটিস" : "Practice", sub: r.sources.practice.n ? `✓ ${fp((r.sources.practice.c / r.sources.practice.n) * 100)}` : undefined, value: r.sources.practice.n, color: "var(--muted)" },
+                { id: "m", label: bn ? "মক টেস্ট" : "Mock tests", sub: r.sources.mock.n ? `✓ ${fp((r.sources.mock.c / r.sources.mock.n) * 100)}` : undefined, value: r.sources.mock.n, color: "var(--warn)" },
               ]} />
             </section>
             <section className="card p-4">
