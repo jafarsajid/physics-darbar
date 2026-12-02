@@ -34,10 +34,10 @@ async function readExamsAndSubjects(db: Reader) {
   return { exams: exams ?? [], subjects: subjects ?? [] };
 }
 
-const cachedSyllabus = unstable_cache(() => readSyllabus(createAdminClient()), ["syllabus-v6"], {
+const cachedSyllabus = unstable_cache(() => readSyllabus(createAdminClient()), ["syllabus-v7"], {
   revalidate: TTL, tags: [STATIC_TAG],
 });
-const cachedExamsAndSubjects = unstable_cache(() => readExamsAndSubjects(createAdminClient()), ["exams-subjects-v6"], {
+const cachedExamsAndSubjects = unstable_cache(() => readExamsAndSubjects(createAdminClient()), ["exams-subjects-v7"], {
   revalidate: TTL, tags: [STATIC_TAG],
 });
 
