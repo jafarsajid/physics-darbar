@@ -6,6 +6,7 @@ import { requireTeacher } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { gemini, geminiConfigured, type GeminiPart } from "@/lib/ai/gemini";
 import { checkAnswer, type CheckResult } from "@/lib/ai/check";
+import { addFromEngine, addRandom } from "./actions";
 
 export type AiDraft = {
   body: string;
@@ -50,9 +51,12 @@ type Recipe = { chapters?: string[]; lang?: "bn" | "en"; standard?: string; subj
  * Nothing is saved yet: the mentor ticks what to keep.
  */
 export async function generateForQuiz(quizId: string, instruction: string, files: { name: string; type: string; data: string }[] = []):
-  Promise<{ ok: true; drafts: AiDraft[]; model: string } | { ok: false; error: string }> {
+  Promise<{ ok: true; drafts: AiDraft[]; model: string; bank?: { added: number; wanted: number } } | { ok: false; error: string }> {
   await requireTeacher();
-  if (!geminiConfigured()) return { ok: false, error: "AI_NOT_CONFIGURED" };
+  // "ব্যাংক থেকে ২০টা MCQ, ভেক্টরের ডট গুণন" → straight from the bank / engine, no AI call
+  const plan = files.length ? null : await bankPlan(quizId, instruction);
+  if (plan?.explicit) return runBankPlan(quizId, plan);
+  if (!geminiConfigured()) return plan ? runBankPlan(quizId, plan) : { ok: false, error: "AI_NOT_CONFIGURED" };
   // Only screenshots and no words → take the questions out of them
   const text = instruction.trim() || (files.length ? "Extract the questions from the attached images." : "");
   if (!text) return { ok: false, error: "EMPTY" };
@@ -108,7 +112,10 @@ export async function generateForQuiz(quizId: string, instruction: string, files
   ];
 
   const res = await gemini({ system, parts });
-  if (!res.ok) return { ok: false, error: res.code === 429 ? "QUOTA" : res.error === "timeout" ? "TIMEOUT" : res.error };
+  if (!res.ok) {
+    if (plan) return runBankPlan(quizId, plan);          // AI busy or out of free quota → the bank still answers
+    return { ok: false, error: res.code === 429 ? "QUOTA" : res.error === "timeout" ? "TIMEOUT" : res.error };
+  }
 
   let parsed: z.infer<typeof Out>;
   try {
@@ -178,4 +185,59 @@ export async function saveAiQuestions(quizId: string, drafts: z.input<typeof Sav
   revalidatePath(`/teacher/quizzes/${quizId}`);
   revalidatePath("/teacher/questions");
   return { ok: true as const, added: rows.length };
+}
+
+type Part = { n: number; standard: string | null; topicIds: string[] | null };
+type Plan = { explicit: boolean; engine: boolean; parts: Part[] };
+
+const BN_D = "০১২৩৪৫৬৭৮৯";
+const latin = (s: string) => s.replace(/[০-৯]/g, (c) => String(BN_D.indexOf(c)));
+const STD_WORDS: [RegExp, string][] = [
+  [/csca/i, "csca"], [/(ভর্তি|এডমিশন|admission|engineering|ইঞ্জিনিয়ারিং|varsity|ভার্সিটি|বুয়েট|buet)/i, "admission"], [/(বোর্ড|board)/i, "board"],
+];
+
+/**
+ * Reads counts like "২০টা MCQ", "৭টা বোর্ড + ৩টা ভর্তি", topic names of the quiz's chapters, and
+ * "ব্যাংক থেকে"/"bank" (explicit) or "নতুন সংখ্যা"/"engine" (fresh numbers). null = not a bank-style request.
+ */
+async function bankPlan(quizId: string, instruction: string): Promise<Plan | null> {
+  const text = latin(instruction).trim();
+  if (!text || text.length > 300) return null;
+  const explicitBank = /(ব্যাংক|bank)/i.test(text);
+  const engine = /(ইঞ্জিন|engine|নতুন সংখ্যা|fresh)/i.test(text);
+  const supabase = await createClient();
+  const { data: quiz } = await supabase.from("quizzes").select("recipe").eq("id", quizId).single();
+  const chapterIds = ((quiz?.recipe ?? {}) as Recipe).chapters ?? [];
+  if (!chapterIds.length) return null;
+  const { data: topics } = await supabase.from("topics").select("id, name_bn, name_en").in("chapter_id", chapterIds);
+  const low = text.toLowerCase();
+  const segs = text.split(/\s*[+,।;]\s*|\s+(?:এবং|আর|and)\s+/i).filter(Boolean);
+  const parts: Part[] = [];
+  let carryTopics: string[] | null = null;
+  for (const seg of segs) {
+    const m = seg.match(/(\d{1,3})\s*(?:টা|টি|ta|ti|x)?/i);
+    const segLow = seg.toLowerCase();
+    const tIds = (topics ?? []).filter((tp) => [tp.name_bn, tp.name_en].some((nm) => nm && nm.trim().length >= 3 && segLow.includes(nm.trim().toLowerCase()))).map((tp) => tp.id);
+    if (!m) { if (tIds.length) carryTopics = tIds; continue; }
+    const std = STD_WORDS.find(([re]) => re.test(seg))?.[1] ?? null;
+    parts.push({ n: Math.min(100, Number(m[1])), standard: std, topicIds: tIds.length ? tIds : null });
+  }
+  if (!parts.length || parts.some((p) => !p.n)) return null;
+  // a topic named anywhere (e.g. at the end) applies to parts that named none
+  const anyTopics = carryTopics ?? (topics ?? []).filter((tp) => [tp.name_bn, tp.name_en].some((nm) => nm && nm.trim().length >= 3 && low.includes(nm.trim().toLowerCase()))).map((tp) => tp.id);
+  for (const p of parts) if (!p.topicIds && anyTopics.length) p.topicIds = anyTopics;
+  return { explicit: explicitBank || engine, engine, parts };
+}
+
+async function runBankPlan(quizId: string, plan: Plan) {
+  let added = 0, wanted = 0;
+  for (const p of plan.parts) {
+    wanted += p.n;
+    let got = 0;
+    if (!plan.engine) got = (await addRandom(quizId, p.n, p.standard, p.topicIds)).added;
+    // not enough stored questions (or fresh numbers asked) → the question engine fills the rest
+    if (got < p.n) got += (await addFromEngine(quizId, p.n - got, p.topicIds)).added;
+    added += got;
+  }
+  return { ok: true as const, drafts: [] as AiDraft[], model: "bank", bank: { added, wanted } };
 }

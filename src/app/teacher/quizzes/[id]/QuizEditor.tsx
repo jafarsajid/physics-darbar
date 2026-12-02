@@ -435,6 +435,11 @@ function AiTab({ lang, quizId, context, qLang, exam, chapters, standard }: {
     startGen(async () => {
       const r = await generateForQuiz(quizId, prompt, files.map(({ name, type, data }) => ({ name, type, data })));
       if (!r.ok) { setError(errText(r.error)); return; }
+      if (r.bank) {
+        toast(lang === "bn" ? `ব্যাংক থেকে ${num(r.bank.added, lang)}টা প্রশ্ন যোগ হয়েছে${r.bank.added < r.bank.wanted ? ` (চাওয়া ছিল ${num(r.bank.wanted, lang)}টা)` : ""}`
+          : `${r.bank.added} questions added from the bank${r.bank.added < r.bank.wanted ? ` (asked ${r.bank.wanted})` : ""}`, { tone: r.bank.added ? "ok" : "warn" });
+        return;
+      }
       setResult({ drafts: r.drafts, model: r.model });
       // Pre-tick everything except questions the checks flagged
       setPicked(new Set(r.drafts.map((d, i) => (d.flags.length ? -1 : i)).filter((i) => i >= 0)));
@@ -494,6 +499,12 @@ function AiTab({ lang, quizId, context, qLang, exam, chapters, standard }: {
           </div>
         )}
       </div>
+      {files.length === 0 && mode !== "cq" && !prompt && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="chip text-xs" onClick={() => setPrompt(lang === "bn" ? "ব্যাংক থেকে ২০টা MCQ" : "20 MCQs from the bank")}>{lang === "bn" ? "ব্যাংক থেকে ২০টা MCQ" : "20 MCQs from the bank"}</button>
+          <button type="button" className="chip text-xs" onClick={() => setPrompt(lang === "bn" ? "নতুন সংখ্যায় ১০টা MCQ" : "10 fresh-number MCQs from the engine")}>{lang === "bn" ? "নতুন সংখ্যায় ১০টা" : "10 fresh-number"}</button>
+        </div>
+      )}
       {files.length > 0 && (
         <div className="flex flex-wrap gap-2">
           <button type="button" className="chip text-xs" onClick={() => setPrompt(t(mode === "cq" ? "cq.qExtract" : "ai.qExtract"))}>{t(mode === "cq" ? "cq.qExtract" : "ai.qExtract")}</button>
